@@ -1,0 +1,26 @@
+# Swift Package Manager & Xcode
+.build/
+.swiftpm/
+Packages/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+
+# Build & Bundle outputs
+dist/
+build/
+*.app
+*.dmg
+*.icns
+
+# macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Runtime / Local State
+.qitower/
+*.sock
+*.bak

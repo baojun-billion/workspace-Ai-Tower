@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" data-theme="xuanye">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>炁塔 · QiTower — 国漫道系交互原型</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
+      --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+
+      /* 玄夜墨金 (Default Dark Ink & Gold) */
+      --canvas: #0d0f14;
+      --canvas-outer: #08090d;
+      --panel: #151821;
+      --elevated: #1c202c;
+      --code-well: #0a0c10;
+      --ink-border: #3a3f52;
+      --strong-ink: #f5b731;
+      --hard-shadow: #020306;
+      --halftone: rgba(245, 183, 49, 0.06);
+
+      --text-primary: #f3eee1;
+      --text-secondary: #a2a8ba;
+      --text-muted: #6f768a;
+
+      --qi-gold: #f5b731;
+      --qi-thunder: #38bdf8;
+      --qi-vermilion: #e63946;
+      --qi-purple: #a855f7;
+      --seal-ink: #fbf7ec;
+      --btn-dark-text: #0d0f14;
+    }
+
+    html[data-theme="xuanzhi"] {
+      /* 宣纸昼间 (Day Xuan Paper & Sumi Ink) */
+      --canvas: #f3ecdc;
+      --canvas-outer: #e6ddc8;
+      --panel: #fbf7ec;
+      --elevated: #efe6d1;
+      --code-well: #e7dec7;
+      --ink-border: #1b1714;
+      --strong-ink: #1b1714;
+      --hard-shadow: rgba(27, 23, 20, 0.88);
+      --halftone: rgba(27, 23, 20, 0.065);
+
+      --text-primary: #1b1714;
+      --text-secondary: #574e42;
+      --text-muted: #7f7464;
+
+      --qi-gold: #b87700;
+      --qi-thunder: #0369a1;
+      --qi-vermilion: #c6202e;
+      --qi-purple: #6d28d9;
+      --seal-ink: #fbf7ec;
+      --btn-dark-text: #fbf7ec;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--canvas-outer);
+      background-image: radial-gradient(var(--halftone) 1px, transparent 1px);
+      background-size: 10px 10px;
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.45;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Simulated macOS Top Menu Bar */
+    .menubar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 30px;
+      background: var(--panel);
+      border-bottom: 2px solid var(--ink-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .menubar-left, .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .menubar-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+    }
+
+    .menubar-item.active {
+      border-color: var(--ink-border);
+      background: var(--elevated);
+    }
+
+    /* Floating Non-Activating Spirit Capsule */
+    .capsule-dock {
+      position: fixed;
+      top: 42px;
+      right: 18px;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--panel);
+      border: 2px solid var(--ink-border);
+      border-radius: 4px;
+      box-shadow: 3px 3px 0 var(--hard-shadow);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .capsule-dock.alert {
+      border-color: var(--qi-vermilion);
+    }
+
+    .capsule-divider {
+      width: 1.5px;
+      height: 14px;
+      background: var(--ink-border);
+    }
+
+    /* Page Stage Layout */
+    .stage {
+      max-width: 1020px;
+      margin: 28px auto 48px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 444px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .stage {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .capsule-dock {
+        position: static;
+        margin: 14px auto 0;
+        width: fit-content;
+      }
+    }
+
+    /* Main QiTower Command Deck */
+    .tower-shell {
+      width: 444px;
+      max-width: 100%;
+      background-color: var(--canvas);
+      background-image: radial-gradient(var(--halftone) 1px, transparent 1px);
+      background-size: 9px 9px;
+      border: 2.5px solid var(--ink-border);
+      border-radius: 6px;
+      box-shadow: 6px 6px 0 var(--hard-shadow);
+      overflow: hidden;
+    }
+
+    .tower-header {
+      padding: 12px 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-en {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--mode-accent, var(--qi-thunder));
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ink-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      font-weight: 800;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: var(--panel);
+      border: 1.8px solid var(--ink-border);
+      border-radius: 3px;
+      box-shadow: 2px 2px 0 var(--hard-shadow);
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+
+    .ink-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 var(--hard-shadow);
+    }
+
+    .ink-btn.primary {
+      background: var(--qi-gold);
+      color: var(--btn-dark-text);
+      border-color: var(--ink-border);
+    }
+
+    .ink-btn.danger {
+      background: rgba(230, 57, 70, 0.14);
+      color: var(--qi-vermilion);
+      border-color: var(--qi-vermilion);
+    }
+
+    .ink-btn.purple {
+      background: var(--qi-purple);
+      color: var(--seal-ink);
+      border-color: var(--qi-purple);
+    }
+
+    /* Vermilion Square Seal Stamp */
+    .seal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 2.5px;
+      font-family: var(--font-serif);
+      font-size: 11.5px;
+      font-weight: 900;
+      color: var(--seal-ink);
+      background: var(--qi-vermilion);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .seal.sm { width: 16px; height: 16px; font-size: 9.5px; }
+    .seal.gold { background: var(--qi-gold); }
+    .seal.thunder { background: var(--qi-thunder); }
+    .seal.purple { background: var(--qi-purple); }
+    .seal.outline {
+      background: transparent;
+      color: var(--qi-vermilion);
+      border: 1.8px solid var(--qi-vermilion);
+    }
+
+    /* 3 Cultivation Modes Strip */
+    .mode-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      padding: 0 14px 10px;
+    }
+
+    .mode-tab {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      background: var(--elevated);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .mode-tab.active {
+      background: var(--panel);
+      color: var(--text-primary);
+      border-width: 2px;
+      border-color: var(--tab-accent);
+      box-shadow: 2.5px 2.5px 0 var(--hard-shadow);
+    }
+
+    /* Toast */
+    .toast-bar {
+      margin: 0 14px 10px;
+      padding: 6px 9px;
+      background: var(--panel);
+      border: 2px solid var(--qi-gold);
+      border-radius: 3px;
+      box-shadow: 2px 2px 0 var(--hard-shadow);
+      font-size: 11px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 7px;
+    }
+    .toast-bar.visible { display: flex; }
+
+    /* Comic Panel Cards Stack */
+    .card-stack {
+      padding: 0 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .comic-card {
+      background: var(--panel);
+      border: 2px solid var(--ink-border);
+      border-radius: 4px;
+      box-shadow: 3.5px 3.5px 0 var(--hard-shadow);
+      padding: 11px;
+    }
+
+    .comic-card.approval-normal {
+      border-color: var(--qi-gold);
+    }
+
+    .comic-card.approval-highrisk {
+      border-color: var(--qi-vermilion);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .card-head-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 900;
+    }
+
+    .pill-badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 2.5px;
+      border: 1.3px solid currentColor;
+      background: rgba(128, 128, 128, 0.1);
+    }
+
+    /* Unified Memory Spirit Pool Ribbon */
+    .mem-ribbon {
+      height: 17px;
+      display: flex;
+      gap: 1px;
+      background: var(--code-well);
+      border: 2px solid var(--ink-border);
+      border-radius: 2.5px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .mem-seg {
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .mem-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .swatch {
+      width: 7px;
+      height: 7px;
+      border: 1px solid var(--ink-border);
+    }
+
+    .sub-divider {
+      height: 1px;
+      background: var(--ink-border);
+      opacity: 0.5;
+      margin: 9px 0 8px;
+    }
+
+    .ollama-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      font-size: 11px;
+    }
+
+    /* Talisman Approval Card */
+    .countdown-track {
+      height: 5px;
+      background: var(--code-well);
+      border: 1.2px solid var(--ink-border);
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+
+    .countdown-fill {
+      height: 100%;
+      transition: width 0.25s linear;
+    }
+
+    .risk-tags {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 7px;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--qi-vermilion);
+    }
+
+    .risk-chip {
+      background: var(--qi-vermilion);
+      color: var(--seal-ink);
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+
+    .code-box {
+      background: var(--code-well);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 3px;
+      padding: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      word-break: break-all;
+      margin-bottom: 9px;
+    }
+
+    .guidance-row {
+      display: none;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .guidance-row.open { display: flex; }
+
+    .guidance-input {
+      flex: 1;
+      background: var(--elevated);
+      border: 1.8px solid var(--qi-thunder);
+      border-radius: 3px;
+      padding: 6px 8px;
+      color: var(--text-primary);
+      font-size: 11px;
+      font-family: var(--font-sans);
+      outline: none;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 7px;
+    }
+
+    .action-row .ink-btn {
+      flex: 1;
+      padding: 7px 8px;
+      font-size: 11px;
+    }
+
+    /* 0.8s Hold-to-Seal Interactive Control */
+    .hold-seal-btn {
+      position: relative;
+      width: 100%;
+      height: 36px;
+      border: 2px solid var(--qi-vermilion);
+      border-radius: 3.5px;
+      background: rgba(230, 57, 70, 0.14);
+      box-shadow: 2.5px 2.5px 0 var(--hard-shadow);
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 11px;
+    }
+
+    .hold-seal-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: var(--qi-vermilion);
+      pointer-events: none;
+    }
+
+    .hold-seal-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: var(--qi-vermilion);
+    }
+
+    .hold-seal-btn.hot .hold-seal-content {
+      color: var(--seal-ink);
+    }
+
+    /* Soft-Freeze Process Rows */
+    .proc-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--elevated);
+      border: 1.3px solid var(--ink-border);
+      border-radius: 3px;
+      margin-bottom: 6px;
+    }
+
+    .proc-row:last-child { margin-bottom: 0; }
+
+    .proc-bar {
+      width: 3px;
+      height: 30px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+
+    .proc-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .proc-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    .proc-bottom {
+      font-size: 10px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Port Matrix */
+    .port-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .port-cell {
+      padding: 6px 7px;
+      border-radius: 3px;
+      border: 1.4px solid var(--ink-border);
+      background: var(--code-well);
+      font-size: 10.5px;
+    }
+
+    .port-cell.online {
+      background: var(--elevated);
+      border-color: var(--qi-gold);
+    }
+
+    .port-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .port-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--text-muted);
+    }
+    .port-cell.online .port-dot { background: var(--qi-gold); }
+
+    .port-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--text-secondary);
+    }
+
+    .mcp-alert-box {
+      margin-top: 8px;
+      padding: 7px 8px;
+      border-radius: 3px;
+      border: 1.4px solid var(--qi-vermilion);
+      background: rgba(230, 57, 70, 0.08);
+      font-size: 10.5px;
+    }
+
+    /* Away Chronicle */
+    .away-banner {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      margin-bottom: 7px;
+      border: 1.3px solid var(--qi-gold);
+      background: rgba(245, 183, 49, 0.1);
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--qi-gold);
+    }
+
+    .away-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 5px 6px;
+      border-radius: 3px;
+      background: var(--elevated);
+      margin-bottom: 5px;
+      font-size: 11px;
+    }
+
+    .away-item.read { opacity: 0.62; }
+
+    /* Tower Footer */
+    .tower-footer {
+      padding: 8px 14px;
+      background: var(--panel);
+      border-top: 2px solid var(--ink-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* Right Side Interactive Control Lab */
+    .lab-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .lab-card {
+      background: var(--panel);
+      border: 2px solid var(--ink-border);
+      border-radius: 5px;
+      box-shadow: 4px 4px 0 var(--hard-shadow);
+      padding: 16px;
+    }
+
+    .lab-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .lab-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .lab-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .lab-btn-grid .ink-btn {
+      padding: 8px 10px;
+      font-size: 11.5px;
+    }
+
+    .spec-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .spec-list strong {
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+  <!-- Simulated macOS Menu Bar -->
+  <header class="menubar">
+    <div class="menubar-left">
+      <span class="mono" style="font-weight:900;">macOS 14+ · Apple Silicon</span>
+      <span>炁塔 · QiTower 交互原型</span>
+    </div>
+    <div class="menubar-right">
+      <div class="menubar-item active" id="menubarTrigger" title="模拟点击菜单栏图标">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7" />
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <polyline points="8,10 12,7 16,10" />
+          <polyline points="6.5,14 12,11 17.5,14" />
+          <polyline points="5.5,18 12,15 18.5,18" />
+        </svg>
+        <span class="mono" id="menubarStat">64%</span>
+      </div>
+      <span class="mono" id="menubarClock">21:40</span>
+    </div>
+  </header>
+
+  <!-- Floating Non-Activating Spirit Capsule -->
+  <div class="capsule-dock" id="spiritCapsule" title="浮动无焦点灵炁胶囊（不抢占终端焦点）">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--qi-gold)" stroke-width="2.1">
+      <polygon points="7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7" stroke="var(--text-primary)" stroke-width="1.8" />
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <polyline points="8,10 12,7 16,10" />
+      <polyline points="6.5,14 12,11 17.5,14" />
+      <polyline points="5.5,18 12,15 18.5,18" />
+    </svg>
+    <span style="font-size:11px;font-weight:900;">炁塔</span>
+    <span class="capsule-divider"></span>
+    <span class="mono" style="font-size:11px;font-weight:800;">池 <span id="capMem" style="color:var(--qi-thunder);">64%</span></span>
+    <span class="mono" style="font-size:11px;font-weight:800;">阵 <span id="capAgents" style="color:var(--qi-gold);">3</span></span>
+    <span class="seal sm" id="capSeal">雷</span>
+  </div>
+
+  <main class="stage">
+    <!-- Left: Native-Proportioned QiTower Floating Command Deck -->
+    <section class="tower-shell" id="towerShell">
+      <div class="tower-header">
+        <div class="brand-block">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <polygon points="7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7" stroke="var(--text-primary)" stroke-width="1.8" />
+            <line x1="12" y1="5" x2="12" y2="19" stroke="var(--mode-accent, var(--qi-thunder))" stroke-width="2" />
+            <polyline points="8,10 12,7 16,10" stroke="var(--mode-accent, var(--qi-thunder))" stroke-width="2" />
+            <polyline points="6.5,14 12,11 17.5,14" stroke="var(--mode-accent, var(--qi-thunder))" stroke-width="2" />
+            <polyline points="5.5,18 12,15 18.5,18" stroke="var(--mode-accent, var(--qi-thunder))" stroke-width="2" />
+          </svg>
+          <div>
+            <div class="brand-title-row">
+              <span class="brand-title">炁塔</span>
+              <span class="brand-en mono">QiTower</span>
+              <span class="seal sm">炁</span>
+            </div>
+            <div class="brand-sub" id="modeSubtitle">阳五雷并发调度 · MCP 冗余体检 · 随时定身</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="ink-btn" id="themeToggleBtn">
+            <span class="seal sm gold" id="themeSeal">夜</span>
+            <span id="themeLabel">墨金</span>
+          </button>
+          <button class="ink-btn primary" id="pinToggleBtn">已钉</button>
+        </div>
+      </div>
+
+      <!-- 3 Cultivation Modes -->
+      <div class="mode-strip" id="modeStrip">
+        <button class="mode-tab active" data-mode="multiAgent" style="--tab-accent:var(--qi-thunder);">
+          <span class="seal sm thunder">雷</span><span>多 Agent 协同</span>
+        </button>
+        <button class="mode-tab" data-mode="localAlchemy" style="--tab-accent:var(--qi-gold);">
+          <span class="seal sm gold">金</span><span>本地炼丹</span>
+        </button>
+        <button class="mode-tab" data-mode="nightWatch" style="--tab-accent:var(--qi-purple);">
+          <span class="seal sm purple">玄</span><span>夜间守夜</span>
+        </button>
+      </div>
+
+      <div class="toast-bar" id="toastBar">
+        <span class="seal sm gold">令</span>
+        <span id="toastText"></span>
+      </div>
+
+      <!-- Dynamic Comic Panel Stack -->
+      <div class="card-stack" id="cardStack">
+        <!-- Pending Approval Card -->
+        <article class="comic-card approval-highrisk" id="approvalCard"></article>
+
+        <!-- Unified Memory Spirit Pool -->
+        <article class="comic-card" id="memoryCard"></article>
+
+        <!-- Soft Freeze Card -->
+        <article class="comic-card" id="freezeCard"></article>
+
+        <!-- Auto Discovery & MCP Audit -->
+        <article class="comic-card" id="discoveryCard"></article>
+
+        <!-- Away Chronicle -->
+        <article class="comic-card" id="awayCard"></article>
+      </div>
+
+      <footer class="tower-footer">
+        <span class="mono">⌥Space 唤窗 · 收起 0 定时器休眠</span>
+        <span class="mono" style="color:var(--qi-thunder);">Unix 0600 · Fail-Open</span>
+      </footer>
+    </section>
+
+    <!-- Right: Interactive Prototype Controls & Architecture Notes -->
+    <aside class="lab-panel">
+      <div class="lab-card">
+        <div class="lab-title">
+          <span class="seal">演</span>
+          <span>交互演武场 · 实时测试全部核心机制</span>
+        </div>
+        <p class="lab-desc">
+          本原型采用纯矢量 SVG + CSS 硬偏移分镜与网点微纹绘制（零 Emoji、零外部字体/CDN），完整还原原生 macOS SwiftUI + AppKit 工程行为。
+        </p>
+        <div class="lab-btn-grid">
+          <button class="ink-btn primary" id="btnDemoNormal">模拟常规符印 (支持 ⌘↵)</button>
+          <button class="ink-btn danger" id="btnDemoHighRisk">模拟高危禁戒 (0.8s 镇印)</button>
+          <button class="ink-btn" id="btnToggleThemeLab">切换 玄夜墨金 / 宣纸昼间</button>
+          <button class="ink-btn" id="btnSimAway">模拟离席归来事件</button>
+          <button class="ink-btn" id="btnReloadOllama">重新载入 Ollama 权重</button>
+          <button class="ink-btn" id="btnSimPressure">切换统一内存灵压</button>
+        </div>
+      </div>
+
+      <div class="lab-card">
+        <div class="lab-title">
+          <span class="seal thunder">纲</span>
+          <span>原生工程关键实现对照</span>
+        </div>
+        <ul class="spec-list">
+          <li><strong>净负资源占用</strong>：收起菜单栏与钉住窗后自动注销全部 UI 定时器（0 定时器休眠），仅保留内核被动事件源。</li>
+          <li><strong>零 fork 进程观测</strong>：`SessionWatcher` 直接调用 Darwin `libproc` + `sysctl(KERN_PROCARGS2)`，只读尾扫 `~/.claude/projects` 最后 32 KB。</li>
+          <li><strong>高危防误触</strong>：正则命中 `rm -rf` / `--force` / `sudo` / `.env` 时禁用 `⌘↵`，强制 0.8s 连续长按镇印。</li>
+          <li><strong>45s Fail-Open 铁律</strong>：本地 `0600` Unix Socket 经 `getpeereid()` 核验同 UID；超时或应用关闭时 `qitower-hook` 静默退出码 0 交回终端。</li>
+          <li><strong>可逆 Hook 挂载</strong>：操作 `~/.claude/settings.json` 前自动保留 `.qitower.bak`，全部注入项带 `_managed_by: "qitower"` 标记。</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const state = {
+      theme: "xuanye",
+      mode: "multiAgent",
+      pinned: true,
+      pressure: "normal", // normal | warning | critical
+      totalGB: 24.0,
+      wiredGB: 3.6,
+      appGB: 4.9,
+      compressedGB: 1.4,
+      ollamaModels: [
+        { name: "qwen2.5-coder:14b-q4", params: "14.8B", gb: 8.8 },
+        { name: "nomic-embed-text:latest", params: "137M", gb: 0.4 }
+      ],
+      agents: [
+        { pid: 41820, title: "Claude Code", project: "workspace-Ai-Tower", rssMB: 412, frozen: false, activity: "调用工具: Bash (swift test)" },
+        { pid: 42105, title: "Codex CLI", project: "mlx-inference-lab", rssMB: 286, frozen: false, activity: "重构 Metal kernel 管线" },
+        { pid: 39014, title: "Ollama", project: "127.0.0.1:11434", rssMB: 9420, frozen: false, activity: "2 模型权重驻留统一内存" }
+      ],
+      services: [
+        { name: "Ollama", port: 11434, online: true },
+        { name: "LM Studio", port: 1234, online: false },
+        { name: "MLX Server", port: 8000, online: true },
+        { name: "ComfyUI", port: 8188, online: false },
+        { name: "n8n", port: 5678, online: true },
+        { name: "OpenClaw", port: 18789, online: false }
+      ],
+      mcpDuplicates: [
+        { server: "playwright", clients: ["Claude Code", "Cursor"], procs: 2, reclaimMB: 184 },
+        { server: "filesystem", clients: ["Claude Desktop", "Claude Code"], procs: 2, reclaimMB: 96 }
+      ],
+      awayDuration: "18m 42s",
+      awayEvents: [
+        { seal: "毕", color: "thunder", agent: "Claude Code", title: "回合结束 · workspace-Ai-Tower", detail: "completed · 0 错误", time: "21:32:10", unread: true },
+        { seal: "讯", color: "gold", agent: "n8n", title: "夜间数据同步流已完成", detail: "webhook 200 OK", time: "21:24:05", unread: true },
+        { seal: "报", color: "purple", agent: "Codex CLI", title: "PR #19 单元测试全部通过", detail: "qitower-hook report", time: "21:18:44", unread: false }
+      ],
+      approval: {
+        id: "demo-hr",
+        agent: "Claude Code",
+        tool: "Bash",
+        cwd: "workspace-Ai-Tower",
+        command: "rm -rf ./dist && git push origin main --force",
+        highRisk: true,
+        matchedRules: ["rm -rf", "--force"],
+        remainingSec: 45,
+        totalSec: 45,
+        guidanceOpen: false
+      }
+    };
+
+    const modeMeta = {
+      multiAgent: {
+        seal: "雷",
+        accent: "var(--qi-thunder)",
+        subtitle: "阳五雷并发调度 · MCP 冗余体检 · 随时定身",
+        order: ["approvalCard", "freezeCard", "memoryCard", "discoveryCard", "awayCard"]
+      },
+      localAlchemy: {
+        seal: "金",
+        accent: "var(--qi-gold)",
+        subtitle: "金光灵池保底 · 权重速卸 · 统一内存护航",
+        order: ["approvalCard", "memoryCard", "discoveryCard", "freezeCard", "awayCard"]
+      },
+      nightWatch: {
+        seal: "玄",
+        accent: "var(--qi-purple)",
+        subtitle: "玄紫静默巡夜 · 离席全录 · 高危严封",
+        order: ["approvalCard", "awayCard", "memoryCard", "freezeCard", "discoveryCard"]
+      }
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const bar = document.getElementById("toastBar");
+      document.getElementById("toastText").textContent = msg;
+      bar.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => bar.classList.remove("visible"), 3200);
+    }
+
+    function ollamaTotalGB() {
+      return state.ollamaModels.reduce((acc, m) => acc + m.gb, 0);
+    }
+
+    function usedTotalGB() {
+      return Math.min(state.totalGB, state.wiredGB + state.appGB + state.compressedGB + ollamaTotalGB());
+    }
+
+    function renderAll() {
+      // Theme
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.getElementById("themeSeal").textContent = state.theme === "xuanye" ? "夜" : "昼";
+      document.getElementById("themeLabel").textContent = state.theme === "xuanye" ? "墨金" : "宣纸";
+
+      // Mode styling & order
+      const meta = modeMeta[state.mode];
+      document.getElementById("towerShell").style.setProperty("--mode-accent", meta.accent);
+      document.getElementById("modeSubtitle").textContent = meta.subtitle;
+      document.querySelectorAll(".mode-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === state.mode);
+      });
+
+      const stack = document.getElementById("cardStack");
+      meta.order.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) stack.appendChild(el);
+      });
+
+      // Capsule & MenuBar stats
+      const pct = Math.round((usedTotalGB() / state.totalGB) * 100);
+      document.getElementById("menubarStat").textContent = state.approval ? "敕 1" : `${pct}%`;
+      document.getElementById("capMem").textContent = `${pct}%`;
+      document.getElementById("capAgents").textContent = `${state.agents.length}`;
+      const capSeal = document.getElementById("capSeal");
+      capSeal.textContent = state.approval ? "敕" : meta.seal;
+      capSeal.className = "seal sm " + (state.approval ? "" : (state.mode === "multiAgent" ? "thunder" : state.mode === "localAlchemy" ? "gold" : "purple"));
+      document.getElementById("spiritCapsule").classList.toggle("alert", Boolean(state.approval) || state.pressure === "critical");
+
+      renderApprovalCard();
+      renderMemoryCard();
+      renderFreezeCard();
+      renderDiscoveryCard();
+      renderAwayCard();
+    }
+
+    function renderApprovalCard() {
+      const card = document.getElementById("approvalCard");
+      const req = state.approval;
+      if (!req) {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+      card.className = "comic-card " + (req.highRisk ? "approval-highrisk" : "approval-normal");
+
+      const accent = req.highRisk ? "var(--qi-vermilion)" : "var(--qi-gold)";
+      const ratio = Math.max(0, Math.min(100, (req.remainingSec / req.totalSec) * 100));
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="seal ${req.highRisk ? "" : "gold"}">${req.highRisk ? "禁" : "敕"}</span>
+            <div>
+              <div style="color:${req.highRisk ? "var(--qi-vermilion)" : "var(--text-primary)"};">
+                ${req.highRisk ? "高危敕令 · 镇印防误触" : `符印微审批 · ${req.tool}`}
+              </div>
+              <div class="mono" style="font-size:10px;color:var(--text-secondary);font-weight:600;">
+                ${req.agent} · ${req.cwd}
+              </div>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div class="mono" id="approvalSecText" style="font-size:13px;font-weight:900;color:${req.remainingSec <= 10 ? "var(--qi-vermilion)" : accent};">
+              ${Math.ceil(req.remainingSec)}s
+            </div>
+            <div style="font-size:9px;color:var(--text-muted);font-weight:700;">逾时退回终端</div>
+          </div>
+        </div>
+        <div class="countdown-track">
+          <div class="countdown-fill" id="approvalBarFill" style="width:${ratio}%;background:${accent};"></div>
+        </div>
+        ${req.highRisk ? `
+          <div class="risk-tags">
+            <span>命中禁戒:</span>
+            ${req.matchedRules.map(r => `<span class="risk-chip mono">${r}</span>`).join("")}
+          </div>
+        ` : ""}
+        <div class="code-box mono">${escapeHtml(req.command)}</div>
+        <div class="guidance-row ${req.guidanceOpen ? "open" : ""}" id="guidanceRow">
+          <input class="guidance-input" id="guidanceInput" type="text" placeholder="输入传音纠偏指令（随驳回发回 Claude）..." />
+          <button class="ink-btn danger" id="sendGuidanceBtn" style="flex:0 0 auto;">发送纠偏</button>
+        </div>
+        ${req.highRisk ? `
+          <div class="hold-seal-btn" id="holdSealBtn">
+            <div class="hold-seal-fill" id="holdSealFill"></div>
+            <div class="hold-seal-content">
+              <span id="holdSealLabel">长按镇印 0.8s · 破禁允行</span>
+              <span class="mono" id="holdSealRemain">0.8s</span>
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="ink-btn danger" id="toggleGuidanceBtn">${req.guidanceOpen ? "收起传音" : "驳并传音纠偏"}</button>
+            <button class="ink-btn" id="passthroughBtn" style="flex:0 0 auto;">退回终端</button>
+          </div>
+        ` : `
+          <div class="action-row">
+            <button class="ink-btn primary" id="allowNormalBtn">允行 <span class="mono">⌘↵</span></button>
+            <button class="ink-btn danger" id="toggleGuidanceBtn">${req.guidanceOpen ? "收起传音" : "驳并传音纠偏"}</button>
+            <button class="ink-btn" id="passthroughBtn" style="flex:0 0 auto;">退回终端</button>
+          </div>
+        `}
+      `;
+
+      const toggleGuidanceBtn = document.getElementById("toggleGuidanceBtn");
+      if (toggleGuidanceBtn) {
+        toggleGuidanceBtn.onclick = () => {
+          state.approval.guidanceOpen = !state.approval.guidanceOpen;
+          renderApprovalCard();
+          if (state.approval.guidanceOpen) {
+            document.getElementById("guidanceInput")?.focus();
+          }
+        };
+      }
+
+      const sendGuidanceBtn = document.getElementById("sendGuidanceBtn");
+      if (sendGuidanceBtn) {
+        sendGuidanceBtn.onclick = () => {
+          const val = document.getElementById("guidanceInput")?.value.trim();
+          state.approval = null;
+          showToast(val ? `已驳并传音纠偏：「${val}」` : "已驳回操作并通知 Agent");
+          renderAll();
+        };
+      }
+
+      const passthroughBtn = document.getElementById("passthroughBtn");
+      if (passthroughBtn) {
+        passthroughBtn.onclick = () => {
+          state.approval = null;
+          showToast("已 Fail-Open 退回原终端自行确认");
+          renderAll();
+        };
+      }
+
+      const allowNormalBtn = document.getElementById("allowNormalBtn");
+      if (allowNormalBtn) {
+        allowNormalBtn.onclick = () => {
+          state.approval = null;
+          showToast("常规符印已落 [允行] · 放行执行");
+          renderAll();
+        };
+      }
+
+      const holdBtn = document.getElementById("holdSealBtn");
+      if (holdBtn) {
+        attachHoldToSeal(holdBtn);
+      }
+    }
+
+    function attachHoldToSeal(el) {
+      let rafId = null;
+      let startTs = null;
+      const durationMs = 800;
+
+      const fill = document.getElementById("holdSealFill");
+      const label = document.getElementById("holdSealLabel");
+      const remain = document.getElementById("holdSealRemain");
+
+      function reset() {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        startTs = null;
+        el.classList.remove("hot");
+        if (fill) fill.style.width = "0%";
+        if (label) label.textContent = "长按镇印 0.8s · 破禁允行";
+        if (remain) remain.textContent = "0.8s";
+      }
+
+      function step(ts) {
+        if (startTs === null) startTs = ts;
+        const elapsed = ts - startTs;
+        const ratio = Math.min(1, elapsed / durationMs);
+        fill.style.width = `${(ratio * 100).toFixed(1)}%`;
+        remain.textContent = `${Math.max(0, (durationMs - elapsed) / 1000).toFixed(1)}s`;
+        if (ratio > 0.42) el.classList.add("hot");
+        label.textContent = "按住勿松 · 正在落印...";
+
+        if (ratio >= 1) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+          state.approval = null;
+          showToast("高危镇印已成 (0.8s) · 破禁放行");
+          renderAll();
+          return;
+        }
+        rafId = requestAnimationFrame(step);
+      }
+
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        startTs = null;
+        rafId = requestAnimationFrame(step);
+      });
+      el.addEventListener("pointerup", reset);
+      el.addEventListener("pointercancel", reset);
+      el.addEventListener("pointerleave", reset);
+    }
+
+    function renderMemoryCard() {
+      const card = document.getElementById("memoryCard");
+      const oGB = ollamaTotalGB();
+      const used = usedTotalGB();
+      const pMeta = {
+        normal: { seal: "澄", label: "灵池澄明", color: "var(--qi-thunder)", sealCls: "thunder" },
+        warning: { seal: "紧", label: "炁流偏紧", color: "var(--qi-gold)", sealCls: "gold" },
+        critical: { seal: "危", label: "灵压告急", color: "var(--qi-vermilion)", sealCls: "" }
+      }[state.pressure];
+
+      const wPct = (state.wiredGB / state.totalGB) * 100;
+      const oPct = (oGB / state.totalGB) * 100;
+      const aPct = (state.appGB / state.totalGB) * 100;
+      const cPct = (state.compressedGB / state.totalGB) * 100;
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="seal ${pMeta.sealCls}">${pMeta.seal}</span>
+            <span>统一内存灵池</span>
+          </div>
+          <span class="pill-badge mono" style="color:${pMeta.color};">${used.toFixed(1)} GB / ${state.totalGB.toFixed(0)} GB</span>
+        </div>
+        <div class="mem-ribbon">
+          <div class="mem-seg" style="width:${wPct}%;background:var(--qi-vermilion);"></div>
+          <div class="mem-seg" style="width:${oPct}%;background:var(--qi-gold);"></div>
+          <div class="mem-seg" style="width:${aPct}%;background:var(--qi-thunder);"></div>
+          <div class="mem-seg" style="width:${cPct}%;background:var(--qi-purple);"></div>
+        </div>
+        <div class="mem-legend mono">
+          <span class="legend-item"><span class="swatch" style="background:var(--qi-vermilion);"></span>联动 ${state.wiredGB.toFixed(1)}G</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--qi-gold);"></span>权重 ${oGB.toFixed(1)}G</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--qi-thunder);"></span>应用 ${state.appGB.toFixed(1)}G</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--qi-purple);"></span>压缩 ${state.compressedGB.toFixed(1)}G</span>
+          <span style="margin-left:auto;font-family:var(--font-sans);font-weight:800;color:${pMeta.color};">${pMeta.label}</span>
+        </div>
+        ${state.ollamaModels.length > 0 ? `
+          <div class="sub-divider"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <span style="font-size:10.5px;font-weight:800;color:var(--text-secondary);">Ollama 驻留丹炉</span>
+            <button class="ink-btn mono" id="unloadAllBtn" style="font-size:10px;color:var(--qi-gold);border-color:var(--qi-gold);">全卸 keep_alive:0</button>
+          </div>
+          ${state.ollamaModels.map((m, idx) => `
+            <div class="ollama-row">
+              <div>
+                <span class="mono" style="font-weight:800;">${m.name}</span>
+                <span class="mono" style="font-size:9.5px;color:var(--text-muted);margin-left:4px;">${m.params}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:7px;">
+                <span class="mono" style="font-weight:800;color:var(--qi-gold);">${m.gb.toFixed(1)} GB</span>
+                <button class="ink-btn" data-unload="${idx}" style="padding:2px 6px;font-size:10px;">散炁</button>
+              </div>
+            </div>
+          `).join("")}
+        ` : `
+          <div class="sub-divider"></div>
+          <div style="font-size:10.5px;color:var(--text-muted);">Ollama 当前无驻留权重，统一内存灵池充裕。</div>
+        `}
+      `;
+
+      const unloadAllBtn = document.getElementById("unloadAllBtn");
+      if (unloadAllBtn) {
+        unloadAllBtn.onclick = () => {
+          const freed = ollamaTotalGB().toFixed(1);
+          state.ollamaModels = [];
+          state.pressure = "normal";
+          showToast(`已发送 keep_alive: 0，释放 ${freed} GB 统一内存`);
+          renderAll();
+        };
+      }
+
+      card.querySelectorAll("[data-unload]").forEach(btn => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.unload);
+          const removed = state.ollamaModels.splice(i, 1)[0];
+          if (removed) {
+            showToast(`已散炁卸载 ${removed.name} (${removed.gb.toFixed(1)} GB)`);
+            renderAll();
+          }
+        };
+      });
+    }
+
+    function renderFreezeCard() {
+      const card = document.getElementById("freezeCard");
+      const frozenCount = state.agents.filter(a => a.frozen).length;
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="seal thunder">定</span>
+            <span>定身软冻结 · 活阵进程</span>
+          </div>
+          <span class="pill-badge mono" style="color:var(--qi-thunder);">${state.agents.length} 活 · ${frozenCount} 定</span>
+        </div>
+        ${state.agents.map((a, idx) => {
+          const barColor = a.frozen ? "var(--qi-purple)" : "var(--qi-thunder)";
+          const stateLabel = a.frozen ? "定身" : "行炁";
+          return `
+            <div class="proc-row">
+              <div class="proc-bar" style="background:${barColor};"></div>
+              <div class="proc-meta">
+                <div class="proc-top">
+                  <span>${a.title}</span>
+                  <span style="font-size:9.5px;padding:1px 5px;border:1px solid ${barColor};color:${barColor};border-radius:2px;">${stateLabel}</span>
+                  <span class="mono" style="margin-left:auto;font-size:9.5px;color:var(--text-muted);">PID ${a.pid}</span>
+                  <span class="mono" style="font-size:10.5px;">${a.rssMB >= 1024 ? (a.rssMB / 1024).toFixed(1) + "G" : a.rssMB + "M"}</span>
+                </div>
+                <div class="proc-bottom mono">${a.project} · ${a.activity}</div>
+              </div>
+              <button class="ink-btn ${a.frozen ? "purple" : ""}" data-freeze="${idx}" style="padding:4px 8px;">
+                ${a.frozen ? "解封" : "定身"}
+              </button>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      card.querySelectorAll("[data-freeze]").forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.freeze);
+          const proc = state.agents[idx];
+          proc.frozen = !proc.frozen;
+          showToast(proc.frozen
+            ? `已对 ${proc.title} (PID ${proc.pid}) 发送 SIGSTOP 定身`
+            : `已对 ${proc.title} (PID ${proc.pid}) 发送 SIGCONT 解封`);
+          renderAll();
+        };
+      });
+    }
+
+    function renderDiscoveryCard() {
+      const card = document.getElementById("discoveryCard");
+      const online = state.services.filter(s => s.online).length;
+      const totalReclaim = state.mcpDuplicates.reduce((acc, f) => acc + f.reclaimMB, 0);
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="seal gold">察</span>
+            <span>自动巡检 · 本地炁口</span>
+          </div>
+          <span class="pill-badge mono" style="color:var(--qi-gold);">${online}/${state.services.length} 在线</span>
+        </div>
+        <div class="port-grid">
+          ${state.services.map(s => `
+            <div class="port-cell ${s.online ? "online" : ""}">
+              <div class="port-top">
+                <span class="port-dot"></span>
+                <span>${s.name}</span>
+              </div>
+              <div class="port-sub mono">
+                <span style="color:${s.online ? "var(--qi-gold)" : "var(--text-muted)"};">:${s.port}</span>
+                <span style="font-family:var(--font-sans);font-weight:800;color:${s.online ? "var(--qi-thunder)" : "var(--text-muted)"};">${s.online ? "通" : "寂"}</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="mcp-alert-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;font-weight:800;color:var(--qi-vermilion);">
+            <span style="display:inline-flex;align-items:center;gap:5px;"><span class="seal sm">冗</span>跨客户端重复 MCP 体检</span>
+            <span class="mono">可省 ~${totalReclaim}M</span>
+          </div>
+          ${state.mcpDuplicates.map(d => `
+            <div style="display:flex;justify-content:space-between;font-size:10px;padding:2px 0;color:var(--text-secondary);">
+              <span class="mono" style="font-weight:800;color:var(--text-primary);">${d.server}</span>
+              <span>${d.clients.join(" + ")} (${d.procs} 实例)</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderAwayCard() {
+      const card = document.getElementById("awayCard");
+      const unreadCount = state.awayEvents.filter(e => e.unread).length;
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div class="card-head-left">
+            <span class="seal purple">记</span>
+            <span>离席记事</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="pill-badge mono" style="color:var(--qi-purple);">${unreadCount > 0 ? `${unreadCount} 未阅` : "澄净"}</span>
+            ${unreadCount > 0 ? `<button class="ink-btn" id="markReadBtn" style="padding:2px 6px;font-size:10px;">阅讫</button>` : ""}
+          </div>
+        </div>
+        ${state.awayDuration ? `
+          <div class="away-banner">
+            <span class="seal sm outline" style="border-color:var(--qi-gold);color:var(--qi-gold);">归</span>
+            <span>IOKit HIDIdleTime 检测到离席 ${state.awayDuration}，脉络已自动记档</span>
+          </div>
+        ` : ""}
+        ${state.awayEvents.map(ev => `
+          <div class="away-item ${ev.unread ? "" : "read"}">
+            <span class="seal sm ${ev.color}">${ev.seal}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;gap:6px;font-weight:800;">
+                <span>${ev.title}</span>
+                <span class="mono" style="font-size:9.5px;color:var(--text-muted);">${ev.time}</span>
+              </div>
+              <div class="mono" style="font-size:9.8px;color:var(--text-secondary);">${ev.agent} · ${ev.detail}</div>
+            </div>
+          </div>
+        `).join("")}
+      `;
+
+      const markReadBtn = document.getElementById("markReadBtn");
+      if (markReadBtn) {
+        markReadBtn.onclick = () => {
+          state.awayEvents.forEach(e => e.unread = false);
+          state.awayDuration = null;
+          showToast("离席记事已阅讫归档");
+          renderAll();
+        };
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // Event bindings
+    function toggleTheme() {
+      state.theme = state.theme === "xuanye" ? "xuanzhi" : "xuanye";
+      showToast(`已切换至「${state.theme === "xuanye" ? "玄夜墨金" : "宣纸昼间"}」`);
+      renderAll();
+    }
+
+    document.getElementById("themeToggleBtn").onclick = toggleTheme;
+    document.getElementById("btnToggleThemeLab").onclick = toggleTheme;
+
+    document.getElementById("pinToggleBtn").onclick = () => {
+      state.pinned = !state.pinned;
+      const btn = document.getElementById("pinToggleBtn");
+      btn.textContent = state.pinned ? "已钉" : "钉住";
+      btn.classList.toggle("primary", state.pinned);
+      showToast(state.pinned ? "已钉住悬浮窗 (⌥Space 随时显隐)" : "已解除钉住，收起后进入 0 定时器休眠");
+    };
+
+    document.querySelectorAll(".mode-tab").forEach(btn => {
+      btn.onclick = () => {
+        state.mode = btn.dataset.mode;
+        showToast(`切换心法：${btn.innerText.trim().slice(1).trim()}`);
+        renderAll();
+      };
+    });
+
+    document.getElementById("btnDemoNormal").onclick = () => {
+      state.approval = {
+        id: "demo-std",
+        agent: "Claude Code",
+        tool: "Bash",
+        cwd: "workspace-Ai-Tower",
+        command: "swift test --filter QiTowerCoreTests",
+        highRisk: false,
+        matchedRules: [],
+        remainingSec: 45,
+        totalSec: 45,
+        guidanceOpen: false
+      };
+      showToast("已触发常规符印审批（支持直接 ⌘↵ 放行）");
+      renderAll();
+    };
+
+    document.getElementById("btnDemoHighRisk").onclick = () => {
+      state.approval = {
+        id: "demo-hr",
+        agent: "Claude Code",
+        tool: "Bash",
+        cwd: "workspace-Ai-Tower",
+        command: "rm -rf ./dist && git push origin main --force",
+        highRisk: true,
+        matchedRules: ["rm -rf", "--force"],
+        remainingSec: 45,
+        totalSec: 45,
+        guidanceOpen: false
+      };
+      showToast("已触发高危敕令：禁用 ⌘↵，请按住镇印按钮 0.8 秒");
+      renderAll();
+    };
+
+    document.getElementById("btnSimAway").onclick = () => {
+      const now = new Date();
+      const hhmmss = now.toTimeString().slice(0, 8);
+      state.awayDuration = "26m 14s";
+      state.awayEvents.unshift({
+        seal: "毕",
+        color: "thunder",
+        agent: "Claude Code",
+        title: "长任务构建完毕 · 零告警",
+        detail: "Release 编译与打包完成",
+        time: hhmmss,
+        unread: true
+      });
+      showToast("已模拟 IOKit 离席归来并追加记事");
+      renderAll();
+    };
+
+    document.getElementById("btnReloadOllama").onclick = () => {
+      state.ollamaModels = [
+        { name: "qwen2.5-coder:14b-q4", params: "14.8B", gb: 8.8 },
+        { name: "deepseek-r1:8b", params: "8.0B", gb: 4.9 }
+      ];
+      state.pressure = "warning";
+      showToast("已重新加载 2 组模型权重至统一内存灵池");
+      renderAll();
+    };
+
+    document.getElementById("btnSimPressure").onclick = () => {
+      const seq = ["normal", "warning", "critical"];
+      state.pressure = seq[(seq.indexOf(state.pressure) + 1) % seq.length];
+      showToast(`已切换 DispatchSourceMemoryPressure 演示态：${state.pressure}`);
+      renderAll();
+    };
+
+    // Keyboard shortcut ⌘↵ / Ctrl+Enter ONLY for standard (non-high-risk) approval
+    window.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && state.approval) {
+        if (state.approval.highRisk) {
+          e.preventDefault();
+          showToast("高危敕令已禁用 ⌘↵，必须长按镇印 0.8s 放行");
+        } else {
+          e.preventDefault();
+          state.approval = null;
+          showToast("快捷键 ⌘↵ 落印 [允行]");
+          renderAll();
+        }
+      }
+    });
+
+    // Live 45s Fail-Open countdown simulation
+    setInterval(() => {
+      if (!state.approval) return;
+      state.approval.remainingSec -= 0.25;
+      if (state.approval.remainingSec <= 0) {
+        state.approval = null;
+        state.awayEvents.unshift({
+          seal: "逾",
+          color: "",
+          agent: "Claude Code",
+          title: "审批逾时 45s · 已自动退回终端",
+          detail: "Fail-Open 保障原终端永不卡死",
+          time: new Date().toTimeString().slice(0, 8),
+          unread: true
+        });
+        showToast("45s 逾时触发 Fail-Open：已自动退回原终端");
+        renderAll();
+        return;
+      }
+      const secEl = document.getElementById("approvalSecText");
+      const barEl = document.getElementById("approvalBarFill");
+      if (secEl) secEl.textContent = `${Math.ceil(state.approval.remainingSec)}s`;
+      if (barEl) barEl.style.width = `${(state.approval.remainingSec / state.approval.totalSec) * 100}%`;
+    }, 250);
+
+    // Update simulated menu bar clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("menubarClock").textContent = now.toTimeString().slice(0, 5);
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    renderAll();
+  </script>
+</body>
+</html>
