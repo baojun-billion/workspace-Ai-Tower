@@ -1,3 +1,4 @@
+#if canImport(XCTest)
 import XCTest
 import Foundation
 import Darwin
@@ -194,3 +195,4 @@ final class QiTowerCoreTests: XCTestCase {
         XCTAssertTrue(findings.allSatisfy { $0.estimatedReclaimableBytes > 0 })
     }
 }
+#endif

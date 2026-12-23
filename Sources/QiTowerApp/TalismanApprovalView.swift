@@ -1,6 +1,12 @@
 import SwiftUI
 import QiTowerCore
 
+@MainActor
+private final class ApprovalInputState: ObservableObject {
+    @Published var guidanceText: String = ""
+    @Published var showGuidanceInput: Bool = false
+}
+
 /// 符印就地微审批 (Talisman In-Place Micro-Approval):
 /// - Standard commands: one-click / ⌘↵ Allow + inline "驳并传音纠偏" (Deny with correction guidance).
 /// - High-risk commands (rm -rf / --force / sudo / .env / ...): disables ⌘↵ and mandates a 0.8s
@@ -10,8 +16,7 @@ struct TalismanApprovalView: View {
     let request: ApprovalRequest
     @ObservedObject var viewModel: QiTowerViewModel
 
-    @State private var guidanceText: String = ""
-    @State private var showGuidanceInput: Bool = false
+    @StateObject private var inputState = ApprovalInputState()
 
     private var palette: GuomanPalette { viewModel.palette }
 
@@ -107,9 +112,9 @@ struct TalismanApprovalView: View {
             )
 
             // Inline voice-transmission guidance field (传音纠偏)
-            if showGuidanceInput {
+            if inputState.showGuidanceInput {
                 HStack(spacing: 6) {
-                    TextField("输入传音纠偏指令（将随驳回发回 Agent）...", text: $guidanceText)
+                    TextField("输入传音纠偏指令（将随驳回发回 Agent）...", text: $inputState.guidanceText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(palette.primaryText)
@@ -207,15 +212,15 @@ struct TalismanApprovalView: View {
 
     private var denyGuidanceToggleButton: some View {
         Button {
-            if showGuidanceInput && !guidanceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if inputState.showGuidanceInput && !inputState.guidanceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 submitDenyWithGuidance()
             } else {
                 withAnimation(.easeInOut(duration: 0.14)) {
-                    showGuidanceInput.toggle()
+                    inputState.showGuidanceInput.toggle()
                 }
             }
         } label: {
-            Text(showGuidanceInput ? "收起传音" : "驳并传音纠偏")
+            Text(inputState.showGuidanceInput ? "收起传音" : "驳并传音纠偏")
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(palette.vermilion)
                 .frame(maxWidth: .infinity)
@@ -259,7 +264,7 @@ struct TalismanApprovalView: View {
     }
 
     private func submitDenyWithGuidance() {
-        let msg = guidanceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let msg = inputState.guidanceText.trimmingCharacters(in: .whitespacesAndNewlines)
         viewModel.resolveApproval(
             id: request.id,
             action: .deny,

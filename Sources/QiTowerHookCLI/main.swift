@@ -32,6 +32,8 @@ enum HookCLI {
             return handleInstall(args: rest)
         case "uninstall":
             return handleUninstall(args: rest)
+        case "self-test":
+            return handleSelfTest()
         case "--help", "-h", "help":
             printUsage()
             return 0
@@ -329,6 +331,136 @@ enum HookCLI {
         }
     }
 
+    // MARK: - Self-Test (Zero XCTest Dependency for Command Line Tools)
+
+    private static func handleSelfTest() -> Int32 {
+        var failures: [String] = []
+
+        func check(_ condition: Bool, _ label: String) {
+            if condition {
+                print("[PASS] \(label)")
+            } else {
+                fputs("[FAIL] \(label)\n", stderr)
+                failures.append(label)
+            }
+        }
+
+        // 1. RiskEvaluator
+        let highRisk = RiskEvaluator.evaluate(toolName: "Bash", command: "rm -rf ./dist && git push --force")
+        let safeCmd = RiskEvaluator.evaluate(toolName: "Bash", command: "git status")
+        check(highRisk.isHighRisk && !safeCmd.isHighRisk, "RiskEvaluator 高危命令拦截与常规放行")
+
+        // 2. HookInstaller reversible install / uninstall / --restore
+        do {
+            let tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("qitower-selftest-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+            let settingsPath = tmpDir.appendingPathComponent("settings.json").path
+            let backupPath = tmpDir.appendingPathComponent("settings.json.qitower.bak").path
+            let original = "{\"theme\":\"dark\"}\n"
+            try original.data(using: .utf8)!.write(to: URL(fileURLWithPath: settingsPath))
+
+            let installer = HookInstaller(settingsPath: settingsPath, backupPath: backupPath)
+            try installer.install(hookBinaryPath: "/usr/bin/true")
+            let installedOk = (installer.status() == .installed(binaryPath: "/usr/bin/true"))
+                && FileManager.default.fileExists(atPath: backupPath)
+            _ = try installer.uninstall(restoreBackup: true)
+            let restored = try String(contentsOfFile: settingsPath, encoding: .utf8)
+            check(installedOk && restored == original, "HookInstaller 备份挂载与 --restore 原样回滚")
+        } catch {
+            check(false, "HookInstaller 异常: \(error.localizedDescription)")
+        }
+
+        // 3. StateStore atomic round-trip
+        do {
+            let tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("qitower-state-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+            let statePath = tmpDir.appendingPathComponent("state.json").path
+            let store = StateStore(filePath: statePath)
+            store.update {
+                $0.theme = .xuanZhi
+                $0.cultivationMode = .localAlchemy
+            }
+            let reloaded = StateStore(filePath: statePath).load()
+            check(reloaded.theme == .xuanZhi && reloaded.cultivationMode == .localAlchemy, "StateStore 原子持久化")
+        }
+
+        // 4. Live 0600 Unix Socket IPC ping + approval
+        do {
+            let sockPath = "/tmp/qt-st-\(UUID().uuidString.prefix(8)).sock"
+            defer { unlink(sockPath) }
+            let server = IPCServer(
+                socketPath: sockPath,
+                handlers: .init(
+                    onPing: {
+                        IPCPongPayload(
+                            version: IPCConstants.protocolVersion,
+                            pid: getpid(),
+                            mode: CultivationMode.multiAgent.rawValue,
+                            uptimeSeconds: 1,
+                            pendingApprovals: 0
+                        )
+                    },
+                    onApprovalRequest: { req, respond in
+                        respond(ApprovalDecision(requestId: req.id, action: .allow))
+                    },
+                    onClaudeEvent: { _ in },
+                    onAgentReport: { _ in }
+                )
+            )
+            try server.start()
+            defer { server.stop() }
+
+            let client = IPCClient(socketPath: sockPath)
+            let pingResp = try client.send(.ping, connectTimeout: 1.0, readTimeout: 2.0)
+            let appResp = try client.send(
+                .approvalRequest(IPCApprovalPayload(toolName: "Bash", commandPreview: "ls -la")),
+                connectTimeout: 1.0,
+                readTimeout: 2.0
+            )
+            var ok = false
+            if case .pong = pingResp, case .approvalDecision(let dec) = appResp, dec.action == .allow {
+                ok = true
+            }
+            check(ok, "IPCProtocol 0600 本地 Socket 双工通信与 UID 核验")
+        } catch {
+            check(false, "IPCProtocol 异常: \(error.localizedDescription)")
+        }
+
+        // 5. Cross-client duplicate MCP memory audit
+        do {
+            let tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("qitower-mcp-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+            let c1 = tmpDir.appendingPathComponent("claude.json").path
+            let c2 = tmpDir.appendingPathComponent("cursor.json").path
+            let body = "{\"mcpServers\":{\"playwright\":{\"command\":\"npx\"}}}"
+            try body.data(using: .utf8)!.write(to: URL(fileURLWithPath: c1))
+            try body.data(using: .utf8)!.write(to: URL(fileURLWithPath: c2))
+
+            let findings = AutoDiscoveryEngine().auditDuplicateMCPs(
+                processes: [],
+                customClientConfigs: [("Claude Code", c1), ("Cursor", c2)]
+            )
+            check(findings.count == 1 && findings[0].clients.count == 2, "AutoDiscoveryEngine 跨客户端重复 MCP 体检")
+        } catch {
+            check(false, "AutoDiscoveryEngine 异常: \(error.localizedDescription)")
+        }
+
+        if failures.isEmpty {
+            print("QiTowerCore 自检全部通过 (5/5)")
+            return 0
+        } else {
+            fputs("QiTowerCore 自检存在 \(failures.count) 项失败\n", stderr)
+            return 1
+        }
+    }
+
     // MARK: - IO Helpers
 
     private static func readAllStdin() -> Data {
@@ -357,6 +489,7 @@ enum HookCLI {
           qitower-hook ping
           qitower-hook install [--binary PATH]
           qitower-hook uninstall [--restore]
+          qitower-hook self-test
         """
         print(usage)
     }

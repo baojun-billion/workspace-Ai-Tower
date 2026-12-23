@@ -2,12 +2,17 @@ import SwiftUI
 import AppKit
 import QiTowerCore
 
+@MainActor
+private final class TowerDrawerState: ObservableObject {
+    @Published var showUtilityDrawer: Bool = false
+}
+
 /// Full Guoman comic-panel command deck shared between `MenuBarExtra` popover and Pinned Floating Window.
 struct MainTowerView: View {
     @ObservedObject var viewModel: QiTowerViewModel
     let isPinnedContext: Bool
 
-    @State private var showUtilityDrawer: Bool = false
+    @StateObject private var drawerState = TowerDrawerState()
 
     private var palette: GuomanPalette { viewModel.palette }
 
@@ -60,7 +65,7 @@ struct MainTowerView: View {
                             DiscoveryAndMCPView(viewModel: viewModel)
                         }
 
-                        if showUtilityDrawer {
+                        if drawerState.showUtilityDrawer {
                             utilityDrawer
                         }
                     }
@@ -382,10 +387,10 @@ struct MainTowerView: View {
 
             Button {
                 withAnimation(.easeInOut(duration: 0.15)) {
-                    showUtilityDrawer.toggle()
+                    drawerState.showUtilityDrawer.toggle()
                 }
             } label: {
-                Text(showUtilityDrawer ? "收阵" : "阵法设置")
+                Text(drawerState.showUtilityDrawer ? "收阵" : "阵法设置")
                     .font(.system(size: 10, weight: .heavy))
                     .foregroundStyle(palette.goldenLight)
             }

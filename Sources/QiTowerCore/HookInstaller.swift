@@ -181,7 +181,7 @@ public struct HookInstaller: Sendable {
 
         var removedCount = 0
         for (eventName, rawValue) in hooks {
-            guard var groups = rawValue as? [[String: Any]] else { continue }
+            guard let groups = rawValue as? [[String: Any]] else { continue }
             var cleanedGroups: [[String: Any]] = []
             for var group in groups {
                 if isManagedGroup(group) {

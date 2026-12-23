@@ -74,16 +74,16 @@
 
 ## 快速编译与安装
 
-环境要求：Apple Silicon Mac（macOS 14.0+），已安装 Xcode 或 Command Line Tools（Swift 5.10+）。
+环境要求：Apple Silicon Mac（macOS 14.0+），**仅需 Command Line Tools（无需完整 Xcode）**即可编译安装与运行内核自检。
 
 ```bash
-# 1. 一键编译 Release、生成纯矢量图标、打包并安装到 /Applications/QiTower.app
+# 1. 一键编译 Release、运行内置内核自检 (qitower-hook self-test)、生成纯矢量图标并安装到 /Applications/QiTower.app
 ./scripts/build_app.sh --launch
 
 # 2. (可选) 编译安装的同时直接挂载 Claude Code Hooks（自动创建 .bak 备份）
 ./scripts/build_app.sh --install-hooks --launch
 
-# 3. 运行单元测试
+# 3. 若已安装完整 Xcode，也可运行 XCTest 套件
 swift test
 ```
 
@@ -96,6 +96,9 @@ swift test
 ```bash
 # 检查与 QiTower 守护进程连通性
 qitower-hook ping
+
+# 运行内置 5 项核心自检（不依赖 XCTest / Xcode）
+qitower-hook self-test
 
 # 单行上报任意脚本 / 外部 Agent 进度（将记入离席记事）
 qitower-hook report --agent codex --status done "PR #42 构建与单测全部通过"

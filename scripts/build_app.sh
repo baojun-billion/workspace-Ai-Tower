@@ -14,12 +14,14 @@ LOCAL_BIN_DIR="${HOME}/.local/bin"
 DO_INSTALL=1
 DO_INSTALL_HOOKS=0
 DO_LAUNCH=0
+DO_SELF_TEST=1
 
 for arg in "$@"; do
   case "$arg" in
     --no-install) DO_INSTALL=0 ;;
     --install-hooks) DO_INSTALL_HOOKS=1 ;;
     --launch) DO_LAUNCH=1 ;;
+    --skip-tests) DO_SELF_TEST=0 ;;
     -h|--help)
       cat <<'EOF'
 用法: ./scripts/build_app.sh [选项]
@@ -28,6 +30,7 @@ for arg in "$@"; do
   --no-install     仅编译打包到 dist/QiTower.app，不复制到 /Applications
   --install-hooks  安装完成后自动挂载 Claude Code Hooks（自动创建 .bak 备份）
   --launch         安装完成后立即启动 QiTower.app
+  --skip-tests     跳过内置 qitower-hook self-test 核心自检
   -h, --help       显示帮助
 EOF
       exit 0
@@ -49,18 +52,30 @@ if ! command -v swift >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[1/5] 正在以 Release 模式编译 QiTower 与 qitower-hook (零第三方依赖)..."
+echo "[1/5] 正在以 Release 模式编译 QiTower 与 qitower-hook (零第三方依赖 · 支持纯 CLT)..."
 cd "${ROOT_DIR}"
 swift build -c release --product QiTower
 swift build -c release --product qitower-hook
 
-BIN_DIR="$(swift build -c release --show-bin-path)"
+BIN_DIR="$(swift build -c release --show-bin-path 2>/dev/null || true)"
+for candidate in "${BIN_DIR}" "${ROOT_DIR}/.build/out/Products/Release" "${ROOT_DIR}/.build/release"; do
+  if [[ -n "${candidate}" && -x "${candidate}/QiTower" && -x "${candidate}/qitower-hook" ]]; then
+    BIN_DIR="${candidate}"
+    break
+  fi
+done
+
 APP_BIN="${BIN_DIR}/QiTower"
 HOOK_BIN="${BIN_DIR}/qitower-hook"
 
 if [[ ! -x "${APP_BIN}" || ! -x "${HOOK_BIN}" ]]; then
   echo "错误: 编译产物缺失 (${BIN_DIR})" >&2
   exit 1
+fi
+
+if [[ "${DO_SELF_TEST}" -eq 1 ]]; then
+  echo "      正在运行内置内核自检 (qitower-hook self-test)..."
+  "${HOOK_BIN}" self-test
 fi
 
 echo "[2/5] 正在组装 ${APP_BUNDLE} ..."
