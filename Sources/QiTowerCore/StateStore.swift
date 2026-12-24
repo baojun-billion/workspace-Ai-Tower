@@ -37,6 +37,22 @@ public enum QiTowerPaths {
         (claudeDirectory as NSString).appendingPathComponent("projects")
     }
 
+    public static var agentCastConfigPath: String {
+        if let custom = ProcessInfo.processInfo.environment["AGENT_CAST_CONFIG"],
+           !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return (custom as NSString).expandingTildeInPath
+        }
+        return (homeDirectory as NSString).appendingPathComponent(".config/agent-cast/config.json")
+    }
+
+    public static var agentCastDirectory: String {
+        (agentCastConfigPath as NSString).deletingLastPathComponent
+    }
+
+    public static var agentCastStatePath: String {
+        (agentCastDirectory as NSString).appendingPathComponent("state.json")
+    }
+
     public static func ensureRuntimeDirectory() throws {
         let fm = FileManager.default
         if !fm.fileExists(atPath: runtimeDirectory) {

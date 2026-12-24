@@ -13,6 +13,7 @@ final class QiTowerViewModel: ObservableObject {
     @Published var ollamaModels: [OllamaModelInfo] = []
     @Published var agents: [AgentProcessInfo] = []
     @Published var discovery: DiscoverySnapshot = DiscoverySnapshot()
+    @Published var agentCast: AgentCastSnapshot = AgentCastSnapshot()
     @Published var awayEvents: [AwayEvent] = []
     @Published var pendingApprovals: [ApprovalRequest] = []
     @Published var hookStatus: HookInstallStatus = .notInstalled
@@ -31,6 +32,8 @@ final class QiTowerViewModel: ObservableObject {
     private let stateStore: StateStore
     private let sessionWatcher = SessionWatcher()
     private let discoveryEngine = AutoDiscoveryEngine()
+    private let agentCastWatcher = AgentCastWatcher()
+    private let gitStat = GitWorkspaceStat()
     private let pressureMonitor = MemoryPressureMonitor()
     private let ollamaClient = OllamaClient()
     private let hookInstaller = HookInstaller()
@@ -107,6 +110,7 @@ final class QiTowerViewModel: ObservableObject {
         hotKeyManager?.unregister()
         ipcServer?.stop()
         discoveryEngine.stopDirectoryWatchers()
+        agentCastWatcher.stopWatching()
         pressureMonitor.stop()
         capsuleController.hide()
         pinnedController.hide()
@@ -143,13 +147,24 @@ final class QiTowerViewModel: ObservableObject {
             }
         }
 
-        // 2) Kernel Directory Watchers (/Applications, PATH, LaunchAgents)
+        // 2) Kernel Directory Watchers (/Applications, PATH, LaunchAgents, ~/.config/agent-cast)
         discoveryEngine.startDirectoryWatchers { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if self.isPopoverVisible || self.isPinnedWindowVisible {
                     await self.refreshDiscoveryOnly()
                 }
+            }
+        }
+
+        agentCastWatcher.startWatching { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let watcher = self.agentCastWatcher
+                let snap = await Task.detached(priority: .utility) {
+                    watcher.loadSnapshot()
+                }.value
+                self.agentCast = snap
             }
         }
 
@@ -368,20 +383,23 @@ final class QiTowerViewModel: ObservableObject {
 
         let watcher = self.sessionWatcher
         let discEngine = self.discoveryEngine
+        let castWatcher = self.agentCastWatcher
 
-        let (scannedAgents, scannedDiscovery) = await Task.detached(priority: .utility) {
+        let (scannedAgents, scannedDiscovery, scannedCast) = await Task.detached(priority: .utility) {
             let agents = watcher.scanAgentProcesses(waitingSessionIds: waitingSessions)
+            let castSnap = castWatcher.loadSnapshot()
             if includeDiscovery {
                 let rawProcs = watcher.scanAllUserProcesses()
                 let disc = discEngine.runDiscovery(processes: rawProcs, ollamaModels: models)
-                return (agents, Optional(disc))
+                return (agents, Optional(disc), castSnap)
             }
-            return (agents, Optional<DiscoverySnapshot>.none)
+            return (agents, Optional<DiscoverySnapshot>.none, castSnap)
         }.value
 
         self.ollamaModels = models
         self.memory = memSnap
         self.agents = scannedAgents
+        self.agentCast = scannedCast
         if let scannedDiscovery {
             self.discovery = scannedDiscovery
         }
@@ -400,11 +418,13 @@ final class QiTowerViewModel: ObservableObject {
         let models = self.ollamaModels
         let watcher = self.sessionWatcher
         let discEngine = self.discoveryEngine
-        let disc = await Task.detached(priority: .utility) {
+        let castWatcher = self.agentCastWatcher
+        let (disc, castSnap) = await Task.detached(priority: .utility) {
             let rawProcs = watcher.scanAllUserProcesses()
-            return discEngine.runDiscovery(processes: rawProcs, ollamaModels: models)
+            return (discEngine.runDiscovery(processes: rawProcs, ollamaModels: models), castWatcher.loadSnapshot())
         }.value
         self.discovery = disc
+        self.agentCast = castSnap
     }
 
     // MARK: - User Actions: Theme & Cultivation Mode
@@ -558,21 +578,29 @@ final class QiTowerViewModel: ObservableObject {
         }
 
         let category: AwayEventCategory = (payload.eventName == "Stop") ? .completion : .notification
+        let baseDetail = payload.detail.isEmpty ? payload.workingDirectory : payload.detail
+        let gitSuffix = (payload.eventName == "Stop")
+            ? gitStat.shortSummary(forDirectory: payload.workingDirectory)
+            : nil
+        let finalDetail = gitSuffix.map { "\(baseDetail) · \($0)" } ?? baseDetail
+
         recordAwayEvent(
             category: category,
             agentName: payload.agentName,
             title: payload.summary,
-            detail: payload.detail.isEmpty ? payload.workingDirectory : payload.detail
+            detail: finalDetail
         )
         syncCapsuleVisibility()
     }
 
     private func handleAgentReport(_ payload: IPCAgentReportPayload) {
+        let gitSuffix = gitStat.shortSummary(forDirectory: payload.workingDirectory)
+        let finalDetail = gitSuffix.map { "\(payload.status) · \($0)" } ?? payload.status
         recordAwayEvent(
             category: .agentReport,
             agentName: payload.agentName,
             title: payload.summary,
-            detail: payload.status
+            detail: finalDetail
         )
         syncCapsuleVisibility()
     }

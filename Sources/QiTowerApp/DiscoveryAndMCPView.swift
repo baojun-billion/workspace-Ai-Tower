@@ -31,6 +31,12 @@ struct DiscoveryAndMCPView: View {
                 }
             }
 
+            // agent-cast Multi-Agent Orchestration Awareness (auto-shown when ~/.config/agent-cast/config.json exists)
+            if viewModel.agentCast.isConfigured {
+                Divider().overlay(palette.inkBorder.opacity(0.45))
+                agentCastSection(viewModel.agentCast)
+            }
+
             // Cross-client duplicate MCP memory audit
             if !disc.mcpDuplicates.isEmpty {
                 Divider().overlay(palette.inkBorder.opacity(0.45))
@@ -91,6 +97,118 @@ struct DiscoveryAndMCPView: View {
         }
         .padding(11)
         .comicPanel(palette: palette)
+    }
+
+    private func agentCastSection(_ cast: AgentCastSnapshot) -> some View {
+        let coolingCount = cast.coolingMembers.count
+        let headerAccent = coolingCount > 0 ? palette.vermilion : palette.yangThunder
+        let badgeText: String = {
+            var parts = ["\(cast.members.count) 灵将"]
+            if cast.maxRoundNumber > 0 {
+                parts.append("最高 \(cast.maxRoundNumber) 轮")
+            }
+            if coolingCount > 0 {
+                parts.append("\(coolingCount) 冷却")
+            }
+            return parts.joined(separator: " · ")
+        }()
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                VermilionSealView(character: "众", color: headerAccent, size: 16, filled: true)
+                Text("众灵阵 · agent-cast 协同")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(palette.primaryText)
+                Spacer()
+                Text(badgeText)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(headerAccent)
+            }
+
+            // Scene default routing pills (e.g. 派活 -> dsh, 审改动 -> codex)
+            if !cast.sceneRoutes.isEmpty {
+                HStack(spacing: 5) {
+                    ForEach(cast.sceneRoutes.prefix(3)) { route in
+                        HStack(spacing: 3) {
+                            Text(route.title)
+                                .font(.system(size: 9.2, weight: .heavy))
+                                .foregroundStyle(palette.secondaryText)
+                            Text("->")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(palette.mutedText)
+                            Text(route.memberOrder.first ?? "-")
+                                .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                                .foregroundStyle(palette.goldenLight)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(
+                            RoundedRectangle(cornerRadius: 2.5)
+                                .fill(palette.codeWell)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 2.5)
+                                        .strokeBorder(palette.inkBorder.opacity(0.6), lineWidth: 1)
+                                )
+                        )
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+
+            // Member health & failure cooldown list
+            VStack(spacing: 4) {
+                ForEach(cast.members.prefix(5)) { member in
+                    HStack(spacing: 6) {
+                        Rectangle()
+                            .fill(member.isInCooldown ? palette.vermilion : palette.yangThunder)
+                            .frame(width: 5, height: 5)
+
+                        Text(member.shortName)
+                            .font(.system(size: 10.5, weight: .heavy))
+                            .foregroundStyle(palette.primaryText)
+                            .lineLimit(1)
+
+                        Text(member.displayBadge)
+                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(palette.secondaryText)
+                            .lineLimit(1)
+
+                        Spacer()
+
+                        if member.isInCooldown {
+                            Text("冷却 \(member.cooldownRemainingSeconds)s")
+                                .font(.system(size: 9.2, weight: .black, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.vermilion)
+                        } else if let why = member.lastFailureReason, !why.isEmpty {
+                            Text(why)
+                                .font(.system(size: 9.2, weight: .semibold))
+                                .foregroundStyle(palette.goldenLight)
+                                .lineLimit(1)
+                                .frame(maxWidth: 120, alignment: .trailing)
+                        } else {
+                            Text(member.writesOK == true ? "读写" : "就绪")
+                                .font(.system(size: 9.2, weight: .bold))
+                                .foregroundStyle(palette.yangThunder)
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 2.5)
+                            .fill(member.isInCooldown ? palette.vermilion.opacity(0.09) : palette.elevated.opacity(0.5))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 2.5)
+                                    .strokeBorder(
+                                        member.isInCooldown ? palette.vermilion.opacity(0.55) : palette.inkBorder.opacity(0.45),
+                                        lineWidth: 1
+                                    )
+                            )
+                    )
+                }
+            }
+        }
     }
 
     private func serviceCell(_ svc: LocalServiceStatus) -> some View {

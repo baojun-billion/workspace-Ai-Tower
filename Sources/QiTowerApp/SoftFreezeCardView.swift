@@ -97,6 +97,20 @@ struct SoftFreezeCardView: View {
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(1)
 
+                    if let diff = agent.gitDiffSummary, !diff.isEmpty {
+                        Text(diff)
+                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.yangThunder)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 0.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(palette.yangThunder.opacity(0.12))
+                            )
+                            .lineLimit(1)
+                    }
+
                     if let activity = agent.latestActivity, !activity.isEmpty {
                         Text("· \(activity)")
                             .font(.system(size: 9.8, weight: .regular))

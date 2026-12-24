@@ -89,6 +89,15 @@ swift test
 
 ---
 
+## `agent-cast` 多模型协同感知（零侵入联动）
+
+若本机安装了 [agent-cast](https://github.com/KKKKhazix/khazix-skills/tree/main/agent-cast)，QiTower 将零配置自动开启协同透视：
+- **15+ 主流 CLI 全家桶发现**：同步覆盖 `claude / codex / agy / gemini / grok / opencode / hermes / openclaw / pi-acp / dsh / zcode / codebuddy / qwen / kimi / mcode` 及 ChatGPT/Claude/ZCode App 内嵌路径。
+- **众灵阵协同面板**：只读监听 `~/.config/agent-cast/{config.json,state.json}`（`O_EVTONLY` 零轮询，不碰 `.cast.lock`），实时展示场景默认路由（`派活 / 审改动 / 看方案`）、多轮讨论轮次及成员冷却告警。
+- **派发进程树与 Git 战果**：自动标记由 `cast.py` 派出的子 Agent（`cast -> DeepSeek Harness`），并在活阵进程与离席记事中附带轻量 `git diff --shortstat` 改动战果。
+
+---
+
 ## `qitower-hook` CLI 用法
 
 安装后 CLI 位于 `/Applications/QiTower.app/Contents/MacOS/qitower-hook` 并自动软链至 `~/.local/bin/qitower-hook`：
@@ -97,11 +106,11 @@ swift test
 # 检查与 QiTower 守护进程连通性
 qitower-hook ping
 
-# 运行内置 5 项核心自检（不依赖 XCTest / Xcode）
+# 运行内置 7 项核心自检（不依赖 XCTest / Xcode）
 qitower-hook self-test
 
-# 单行上报任意脚本 / 外部 Agent 进度（将记入离席记事）
-qitower-hook report --agent codex --status done "PR #42 构建与单测全部通过"
+# 单行上报任意脚本 / 外部 Agent 或 agent-cast 协作进度（将记入离席记事并附带 Git 战果）
+qitower-hook report --agent codex --scene review --round 2 --status done "方案达成一致，单测通过"
 
 # 手动挂载 Claude Code Hooks（保留 ~/.claude/settings.json.qitower.bak）
 qitower-hook install

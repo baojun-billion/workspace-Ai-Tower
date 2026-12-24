@@ -16,13 +16,26 @@ public final class SessionWatcher: @unchecked Sendable {
     /// Darwin BSD `SSTOP` process status constant (`<sys/proc.h>`).
     private static let darwinStatusStopped: UInt32 = 4
 
-    /// Keywords identifying AI Agents, local LLM runtimes, and MCP servers.
+    private let gitStat = GitWorkspaceStat()
+
+    /// Keywords identifying AI Agents (aligned with agent-cast's 15+ CLI ecosystem), local LLM runtimes, and orchestrators.
     private static let agentMatchers: [(token: String, title: String)] = [
+        ("cast.py", "agent-cast 调度"),
         ("claude", "Claude Code"),
         ("codex", "Codex CLI"),
-        ("aider", "Aider"),
+        ("dsh", "DeepSeek Harness"),
+        ("gemini", "Gemini CLI"),
+        ("grok", "Grok Build"),
         ("opencode", "OpenCode"),
+        ("hermes", "Hermes Agent"),
         ("openclaw", "OpenClaw"),
+        ("zcode", "ZCode"),
+        ("codebuddy", "CodeBuddy"),
+        ("qwen", "Qwen Code"),
+        ("kimi", "Kimi Code"),
+        ("mcode", "MiniMax Code"),
+        ("pi-acp", "pi-acp"),
+        ("aider", "Aider"),
         ("goose", "Goose"),
         ("ollama", "Ollama"),
         ("mlx_lm", "MLX Server"),
@@ -36,7 +49,8 @@ public final class SessionWatcher: @unchecked Sendable {
 
     /// Enumerates live user-owned processes via `proc_listpids` + `proc_pidinfo` (zero fork/exec).
     public func scanAgentProcesses(
-        waitingSessionIds: Set<String> = []
+        waitingSessionIds: Set<String> = [],
+        includeGitStats: Bool = true
     ) -> [AgentProcessInfo] {
         let allProcs = listCurrentUserProcesses()
         let claudeSessions = tailScanClaudeProjects(maxFiles: 12)
@@ -47,12 +61,23 @@ public final class SessionWatcher: @unchecked Sendable {
             }
         )
 
+        // Track active `agent-cast` (`cast.py`) dispatcher PIDs so child CLI processes get tagged clearly.
+        let castParentPids: Set<Int32> = Set(
+            allProcs.compactMap { raw -> Int32? in
+                let combined = "\(raw.name) \(raw.argsPreview)".lowercased()
+                return combined.contains("cast.py") ? raw.pid : nil
+            }
+        )
+
         let selfPid = getpid()
         var results: [AgentProcessInfo] = []
 
         for raw in allProcs {
             if raw.pid == selfPid { continue }
-            guard let matchedTitle = matchAgentTitle(raw: raw) else { continue }
+            guard let baseTitle = matchAgentTitle(raw: raw) else { continue }
+
+            let isCastChild = castParentPids.contains(raw.ppid) && baseTitle != "agent-cast 调度"
+            let displayTitle = isCastChild ? "cast -> \(baseTitle)" : baseTitle
 
             let normalizedCwd = normalizePath(raw.cwd)
             let matchedSession = sessionByCwd[normalizedCwd]
@@ -67,20 +92,32 @@ public final class SessionWatcher: @unchecked Sendable {
                 state = .active
             }
 
+            let activityText: String?
+            if baseTitle == "agent-cast 调度" {
+                activityText = extractAgentCastSceneHint(from: raw.argsPreview) ?? "多模型派发调度中"
+            } else if isCastChild {
+                activityText = matchedSession?.latestActivity ?? "由 agent-cast 派发执行中"
+            } else {
+                activityText = matchedSession?.latestActivity
+            }
+
+            let gitSummary = includeGitStats ? gitStat.shortSummary(forDirectory: raw.cwd) : nil
+
             results.append(
                 AgentProcessInfo(
                     pid: raw.pid,
                     ppid: raw.ppid,
                     name: raw.name,
-                    displayTitle: matchedTitle,
+                    displayTitle: displayTitle,
                     executablePath: raw.path,
                     workingDirectory: raw.cwd,
                     rssBytes: raw.rssBytes,
                     startTimeSec: raw.startTimeSec,
                     isFrozen: isStopped,
                     state: state,
-                    latestActivity: matchedSession?.latestActivity,
-                    sessionId: matchedSession?.sessionId
+                    latestActivity: activityText,
+                    sessionId: matchedSession?.sessionId,
+                    gitDiffSummary: gitSummary
                 )
             )
         }
@@ -414,7 +451,8 @@ public final class SessionWatcher: @unchecked Sendable {
     private func isPlausibleRuntimeOrAgent(name: String, path: String) -> Bool {
         let hints = [
             "claude", "codex", "aider", "opencode", "openclaw", "goose",
-            "ollama", "node", "bun", "deno", "python", "uv", "npx", "mlx", "n8n", "comfy"
+            "ollama", "node", "bun", "deno", "python", "uv", "npx", "mlx", "n8n", "comfy",
+            "gemini", "grok", "hermes", "zcode", "codebuddy", "qwen", "kimi", "mcode", "pi-acp", "dsh"
         ]
         for hint in hints {
             if name.contains(hint) || path.contains(hint) {
@@ -429,14 +467,47 @@ public final class SessionWatcher: @unchecked Sendable {
         // Exclude QiTower itself and short-lived hook binary.
         if combined.contains("qitower") { return nil }
 
+        let baseName = raw.name.lowercased()
+        let execBase = URL(fileURLWithPath: raw.path).lastPathComponent.lowercased()
+        let argTokens = Set(
+            raw.argsPreview.lowercased()
+                .split(whereSeparator: { $0 == " " || $0 == "/" || $0 == "\t" })
+                .map(String.init)
+        )
+
+        let strictBoundaryTokens: Set<String> = ["dsh", "grok", "qwen", "kimi", "mcode", "zcode"]
+
         for matcher in Self.agentMatchers {
-            if combined.contains(matcher.token) {
+            let matched: Bool
+            if strictBoundaryTokens.contains(matcher.token) {
+                matched = (baseName == matcher.token || execBase == matcher.token || argTokens.contains(matcher.token))
+            } else {
+                matched = combined.contains(matcher.token)
+            }
+            if matched {
                 // Avoid matching generic Desktop app renderer helpers when CLI is preferred,
                 // while still surfacing dedicated runtimes.
                 if matcher.token == "claude" && combined.contains("claude.app/contents/frameworks") {
                     continue
                 }
                 return matcher.title
+            }
+        }
+        return nil
+    }
+
+    private func extractAgentCastSceneHint(from argsPreview: String) -> String? {
+        let tokens = argsPreview.lowercased().split(separator: " ").map(String.init)
+        let sceneLabels: [String: String] = [
+            "plan": "出方案",
+            "review": "看方案",
+            "work": "派活执行",
+            "check": "审改动",
+            "ask": "跨模型咨询"
+        ]
+        for token in tokens {
+            if let label = sceneLabels[token] {
+                return "agent-cast · \(label)"
             }
         }
         return nil

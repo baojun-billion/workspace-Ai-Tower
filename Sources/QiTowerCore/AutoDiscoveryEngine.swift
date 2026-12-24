@@ -16,16 +16,20 @@ public final class AutoDiscoveryEngine: @unchecked Sendable {
 
     private static let knownAppNames: Set<String> = [
         "Claude.app", "Cursor.app", "LM Studio.app", "Ollama.app",
-        "Windsurf.app", "ComfyUI.app", "ChatGPT.app", "Codex.app", "OpenClaw.app"
+        "Windsurf.app", "ComfyUI.app", "ChatGPT.app", "Codex.app",
+        "OpenClaw.app", "Antigravity.app", "ZCode.app", "Ghostty.app"
     ]
 
+    /// Aligned with agent-cast's 15+ macOS-verified AI CLI catalog plus local LLM runtimes.
     private static let knownCLINames: Set<String> = [
-        "claude", "codex", "aider", "ollama", "mlx_lm.server",
-        "n8n", "goose", "opencode", "openclaw", "uv", "uvx"
+        "claude", "codex", "agy", "gemini", "grok", "opencode",
+        "hermes", "openclaw", "pi-acp", "dsh", "zcode", "codebuddy",
+        "cbc", "qwen", "kimi", "mcode", "aider", "ollama",
+        "mlx_lm.server", "n8n", "goose", "uv", "uvx"
     ]
 
     private static let knownLaunchAgentKeywords: [String] = [
-        "ollama", "lmstudio", "comfyui", "n8n", "openclaw", "mlx", "claude", "mcp"
+        "ollama", "lmstudio", "comfyui", "n8n", "openclaw", "mlx", "claude", "mcp", "qitower"
     ]
 
     public init() {}
@@ -251,11 +255,13 @@ public final class AutoDiscoveryEngine: @unchecked Sendable {
             }
         }
 
-        // 2. PATH CLI binaries
+        // 2. PATH CLI binaries (including user npm/cargo/local bins + embedded app CLIs)
         let cliDirs = [
             "/opt/homebrew/bin",
             "/usr/local/bin",
-            (home as NSString).appendingPathComponent(".local/bin")
+            (home as NSString).appendingPathComponent(".local/bin"),
+            (home as NSString).appendingPathComponent(".npm-global/bin"),
+            (home as NSString).appendingPathComponent(".cargo/bin")
         ]
         for dir in cliDirs {
             for cli in Self.knownCLINames {
@@ -263,6 +269,18 @@ public final class AutoDiscoveryEngine: @unchecked Sendable {
                 if fm.isExecutableFile(atPath: full), seen.insert("cli:\(cli)").inserted {
                     found.append(DiscoveredTool(name: cli, path: full, source: .cliPath))
                 }
+            }
+        }
+
+        // Embedded macOS App CLI paths from agent-cast's verified registry
+        let embeddedCLIs: [(name: String, path: String)] = [
+            ("codex", "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"),
+            ("claude", (home as NSString).appendingPathComponent(".claude/local/claude")),
+            ("zcode", "/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs")
+        ]
+        for item in embeddedCLIs {
+            if fm.fileExists(atPath: item.path), seen.insert("cli:\(item.name)").inserted {
+                found.append(DiscoveredTool(name: item.name, path: item.path, source: .cliPath))
             }
         }
 
@@ -290,7 +308,7 @@ public final class AutoDiscoveryEngine: @unchecked Sendable {
     // MARK: - Cross-Client Duplicate MCP Memory Audit
 
     /// Inspects MCP client configurations across Claude Code, Claude Desktop, Cursor, Windsurf,
-    /// and OpenCode, combined with live MCP server processes, to pinpoint duplicate RAM usage.
+    /// OpenCode, and Gemini CLI, combined with live MCP server processes, to pinpoint duplicate RAM usage.
     public func auditDuplicateMCPs(
         processes: [SessionWatcher.RawProcessRecord],
         customClientConfigs: [(clientName: String, path: String)]? = nil
@@ -302,7 +320,8 @@ public final class AutoDiscoveryEngine: @unchecked Sendable {
             ("Claude Desktop", (home as NSString).appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")),
             ("Cursor", (home as NSString).appendingPathComponent(".cursor/mcp.json")),
             ("Windsurf", (home as NSString).appendingPathComponent(".codeium/windsurf/mcp_config.json")),
-            ("OpenCode", (home as NSString).appendingPathComponent(".config/opencode/opencode.json"))
+            ("OpenCode", (home as NSString).appendingPathComponent(".config/opencode/opencode.json")),
+            ("Gemini CLI", (home as NSString).appendingPathComponent(".gemini/settings.json"))
         ]
 
         // Map normalized server key -> set of client names configuring it.

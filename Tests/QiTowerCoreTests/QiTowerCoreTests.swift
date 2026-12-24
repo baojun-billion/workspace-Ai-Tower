@@ -194,5 +194,71 @@ final class QiTowerCoreTests: XCTestCase {
         XCTAssertTrue(findings.allSatisfy { $0.clients.count == 2 })
         XCTAssertTrue(findings.allSatisfy { $0.estimatedReclaimableBytes > 0 })
     }
+
+    func testAgentCastWatcherParsesConfigStateAndCooldown() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("qitower-agentcast-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let configPath = tempDir.appendingPathComponent("config.json").path
+        let statePath = tempDir.appendingPathComponent("state.json").path
+
+        let now = Date(timeIntervalSince1970: 1_766_500_000)
+        let recentFailTs = now.timeIntervalSince1970 - 60 // 60s ago, inside 300s cooldown
+
+        let configJSON = """
+        {
+          "members": {
+            "codex": { "kind": "codex", "cmd": ["codex"], "short": "GPT", "model": "gpt-6.3-astra", "effort": "high" },
+            "dsh": { "kind": "acp", "cmd": ["dsh", "--profile", "acp"], "short": "DeepSeek", "model": "deepseek-v4.1-flash" }
+          },
+          "tested": {
+            "codex": { "answers": true, "writes": true },
+            "dsh": { "answers": true, "writes": true }
+          },
+          "scenes": {
+            "work": { "order": ["dsh", "codex"] },
+            "check": { "order": ["codex"] }
+          }
+        }
+        """
+        let stateJSON = """
+        {
+          "rounds": { "review:proj": 3 },
+          "failed": { "codex": { "at": \(recentFailTs), "why": "safety policy triggered" } }
+        }
+        """
+        try configJSON.data(using: .utf8)!.write(to: URL(fileURLWithPath: configPath))
+        try stateJSON.data(using: .utf8)!.write(to: URL(fileURLWithPath: statePath))
+
+        let snap = AgentCastWatcher().loadSnapshot(
+            configPath: configPath,
+            statePath: statePath,
+            cooldownSeconds: 300,
+            now: now
+        )
+        XCTAssertTrue(snap.isConfigured)
+        XCTAssertEqual(snap.members.count, 2)
+        XCTAssertEqual(snap.sceneRoutes.count, 2)
+        XCTAssertEqual(snap.sceneRoutes.first?.scene, "work")
+        XCTAssertEqual(snap.sceneRoutes.first?.memberOrder.first, "dsh")
+        XCTAssertEqual(snap.maxRoundNumber, 3)
+        XCTAssertEqual(snap.coolingMembers.count, 1)
+        XCTAssertEqual(snap.coolingMembers.first?.name, "codex")
+        XCTAssertEqual(snap.coolingMembers.first?.cooldownRemainingSeconds, 240)
+    }
+
+    func testGitShortStatParsing() {
+        XCTAssertEqual(
+            GitWorkspaceStat.parseGitShortStat(" 4 files changed, 128 insertions(+), 31 deletions(-)"),
+            "4 文件 +128/-31"
+        )
+        XCTAssertEqual(
+            GitWorkspaceStat.parseGitShortStat(" 1 file changed, 15 insertions(+)"),
+            "1 文件 +15/-0"
+        )
+        XCTAssertNil(GitWorkspaceStat.parseGitShortStat("   "))
+    }
 }
 #endif

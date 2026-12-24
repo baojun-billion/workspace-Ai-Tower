@@ -202,6 +202,8 @@ enum HookCLI {
     private static func handleReport(args: [String]) -> Int32 {
         var agentName = "Agent"
         var status = "info"
+        var scene: String? = nil
+        var roundNo: String? = nil
         var cwd = FileManager.default.currentDirectoryPath
         var pid: Int32? = nil
         var explicitSummary: String? = nil
@@ -215,6 +217,10 @@ enum HookCLI {
                 if idx + 1 < args.count { agentName = args[idx + 1]; idx += 2; continue }
             case "--status", "-s":
                 if idx + 1 < args.count { status = args[idx + 1]; idx += 2; continue }
+            case "--scene":
+                if idx + 1 < args.count { scene = args[idx + 1]; idx += 2; continue }
+            case "--round":
+                if idx + 1 < args.count { roundNo = args[idx + 1]; idx += 2; continue }
             case "--cwd", "-d":
                 if idx + 1 < args.count { cwd = args[idx + 1]; idx += 2; continue }
             case "--pid", "-p":
@@ -227,16 +233,21 @@ enum HookCLI {
             idx += 1
         }
 
-        let summary = explicitSummary ?? positional.joined(separator: " ")
-        guard !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            fputs("用法: qitower-hook report [--agent NAME] [--status STATE] <单行摘要>\n", stderr)
+        let rawSummary = explicitSummary ?? positional.joined(separator: " ")
+        guard !rawSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            fputs("用法: qitower-hook report [--agent NAME] [--status STATE] [--scene SCENE] [--round N] <单行摘要>\n", stderr)
             return 2
         }
+
+        var prefixTags: [String] = []
+        if let scene, !scene.isEmpty { prefixTags.append(scene) }
+        if let roundNo, !roundNo.isEmpty { prefixTags.append("第\(roundNo)轮") }
+        let finalSummary = prefixTags.isEmpty ? rawSummary : "[\(prefixTags.joined(separator: " · "))] \(rawSummary)"
 
         let payload = IPCAgentReportPayload(
             agentName: agentName,
             status: status,
-            summary: String(summary.prefix(240)),
+            summary: String(finalSummary.prefix(240)),
             workingDirectory: cwd,
             pid: pid
         )
@@ -452,8 +463,40 @@ enum HookCLI {
             check(false, "AutoDiscoveryEngine 异常: \(error.localizedDescription)")
         }
 
+        // 6. AgentCastWatcher config.json + state.json + cooldown parsing
+        do {
+            let tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("qitower-cast-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+            let cfgPath = tmpDir.appendingPathComponent("config.json").path
+            let stPath = tmpDir.appendingPathComponent("state.json").path
+            let now = Date(timeIntervalSince1970: 1_766_500_000)
+            let failAt = now.timeIntervalSince1970 - 45
+
+            let cfg = "{\"members\":{\"codex\":{\"kind\":\"codex\",\"cmd\":[\"codex\"],\"short\":\"GPT\",\"model\":\"gpt-6.3-astra\"},\"dsh\":{\"kind\":\"acp\",\"cmd\":[\"dsh\"],\"short\":\"DeepSeek\"}},\"tested\":{},\"scenes\":{\"work\":{\"order\":[\"dsh\"]}}}"
+            let st = "{\"rounds\":{\"review:main\":3},\"failed\":{\"codex\":{\"at\":\(failAt),\"why\":\"cooldown\"}}}"
+            try cfg.data(using: .utf8)!.write(to: URL(fileURLWithPath: cfgPath))
+            try st.data(using: .utf8)!.write(to: URL(fileURLWithPath: stPath))
+
+            let snap = AgentCastWatcher().loadSnapshot(configPath: cfgPath, statePath: stPath, cooldownSeconds: 300, now: now)
+            let ok = snap.isConfigured
+                && snap.members.count == 2
+                && snap.maxRoundNumber == 3
+                && snap.coolingMembers.count == 1
+                && snap.sceneRoutes.first?.memberOrder.first == "dsh"
+            check(ok, "AgentCastWatcher 配置/轮次/冷却状态解析")
+        } catch {
+            check(false, "AgentCastWatcher 异常: \(error.localizedDescription)")
+        }
+
+        // 7. GitWorkspaceStat shortstat parser
+        let parsedDiff = GitWorkspaceStat.parseGitShortStat(" 4 files changed, 128 insertions(+), 31 deletions(-)")
+        check(parsedDiff == "4 文件 +128/-31", "GitWorkspaceStat 战果变更解析")
+
         if failures.isEmpty {
-            print("QiTowerCore 自检全部通过 (5/5)")
+            print("QiTowerCore 自检全部通过 (7/7)")
             return 0
         } else {
             fputs("QiTowerCore 自检存在 \(failures.count) 项失败\n", stderr)
@@ -485,7 +528,7 @@ enum HookCLI {
 
         用法:
           qitower-hook claude-event [PermissionRequest|Notification|Stop]
-          qitower-hook report [--agent NAME] [--status STATE] [--cwd DIR] <单行摘要>
+          qitower-hook report [--agent NAME] [--status STATE] [--scene SCENE] [--round N] [--cwd DIR] <单行摘要>
           qitower-hook ping
           qitower-hook install [--binary PATH]
           qitower-hook uninstall [--restore]

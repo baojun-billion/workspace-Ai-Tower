@@ -383,6 +383,7 @@ public struct AgentProcessInfo: Codable, Equatable, Identifiable, Sendable {
     public let state: AgentRunState
     public let latestActivity: String?
     public let sessionId: String?
+    public let gitDiffSummary: String?
 
     public init(
         pid: Int32,
@@ -396,7 +397,8 @@ public struct AgentProcessInfo: Codable, Equatable, Identifiable, Sendable {
         isFrozen: Bool,
         state: AgentRunState,
         latestActivity: String? = nil,
-        sessionId: String? = nil
+        sessionId: String? = nil,
+        gitDiffSummary: String? = nil
     ) {
         self.pid = pid
         self.ppid = ppid
@@ -410,6 +412,7 @@ public struct AgentProcessInfo: Codable, Equatable, Identifiable, Sendable {
         self.state = state
         self.latestActivity = latestActivity
         self.sessionId = sessionId
+        self.gitDiffSummary = gitDiffSummary
     }
 
     public var projectLabel: String {
@@ -417,6 +420,119 @@ public struct AgentProcessInfo: Codable, Equatable, Identifiable, Sendable {
             return displayTitle
         }
         return URL(fileURLWithPath: workingDirectory).lastPathComponent
+    }
+}
+
+// MARK: - agent-cast Multi-Agent Orchestration Awareness
+
+public struct AgentCastMemberStatus: Codable, Equatable, Identifiable, Sendable {
+    public var id: String { name }
+    public let name: String
+    public let shortName: String
+    public let label: String
+    public let kind: String
+    public let model: String?
+    public let effort: String?
+    public let answersOK: Bool?
+    public let writesOK: Bool?
+    public let lastFailureReason: String?
+    public let failedAt: Date?
+    public let isInCooldown: Bool
+    public let cooldownRemainingSeconds: Int
+
+    public init(
+        name: String,
+        shortName: String,
+        label: String,
+        kind: String,
+        model: String? = nil,
+        effort: String? = nil,
+        answersOK: Bool? = nil,
+        writesOK: Bool? = nil,
+        lastFailureReason: String? = nil,
+        failedAt: Date? = nil,
+        isInCooldown: Bool = false,
+        cooldownRemainingSeconds: Int = 0
+    ) {
+        self.name = name
+        self.shortName = shortName
+        self.label = label
+        self.kind = kind
+        self.model = model
+        self.effort = effort
+        self.answersOK = answersOK
+        self.writesOK = writesOK
+        self.lastFailureReason = lastFailureReason
+        self.failedAt = failedAt
+        self.isInCooldown = isInCooldown
+        self.cooldownRemainingSeconds = cooldownRemainingSeconds
+    }
+
+    public var displayBadge: String {
+        if let m = model, !m.isEmpty {
+            if let e = effort, !e.isEmpty {
+                return "\(m) · \(e)"
+            }
+            return m
+        }
+        return kind
+    }
+}
+
+public struct AgentCastSceneRoute: Codable, Equatable, Identifiable, Sendable {
+    public var id: String { scene }
+    public let scene: String
+    public let title: String
+    public let memberOrder: [String]
+
+    public init(scene: String, title: String, memberOrder: [String]) {
+        self.scene = scene
+        self.title = title
+        self.memberOrder = memberOrder
+    }
+}
+
+public struct AgentCastRoundRecord: Codable, Equatable, Identifiable, Sendable {
+    public var id: String { sessionKey }
+    public let sessionKey: String
+    public let roundNumber: Int
+
+    public init(sessionKey: String, roundNumber: Int) {
+        self.sessionKey = sessionKey
+        self.roundNumber = roundNumber
+    }
+}
+
+public struct AgentCastSnapshot: Codable, Equatable, Sendable {
+    public let isConfigured: Bool
+    public let configPath: String
+    public let members: [AgentCastMemberStatus]
+    public let sceneRoutes: [AgentCastSceneRoute]
+    public let rounds: [AgentCastRoundRecord]
+    public let updatedAt: Date
+
+    public init(
+        isConfigured: Bool = false,
+        configPath: String = "",
+        members: [AgentCastMemberStatus] = [],
+        sceneRoutes: [AgentCastSceneRoute] = [],
+        rounds: [AgentCastRoundRecord] = [],
+        updatedAt: Date = Date()
+    ) {
+        self.isConfigured = isConfigured
+        self.configPath = configPath
+        self.members = members
+        self.sceneRoutes = sceneRoutes
+        self.rounds = rounds
+        self.updatedAt = updatedAt
+    }
+
+    public var coolingMembers: [AgentCastMemberStatus] {
+        members.filter(\.isInCooldown)
+    }
+
+    public var maxRoundNumber: Int {
+        rounds.map(\.roundNumber).max() ?? 0
     }
 }
 
