@@ -13,7 +13,7 @@ struct MemorySpiritPoolView: View {
         VStack(alignment: .leading, spacing: 10) {
             GuomanSectionHeader(
                 seal: mem.pressure.seal,
-                title: "统一内存灵池",
+                title: "统一内存 · 一键清显存",
                 badge: "\(ByteFormatting.gibibytes(mem.usedBytes)) / \(ByteFormatting.gibibytes(mem.totalBytes))",
                 accentColor: palette.pressureColor(mem.pressure),
                 palette: palette
@@ -56,8 +56,8 @@ struct MemorySpiritPoolView: View {
 
             // Tabular numeric legend
             HStack(spacing: 10) {
-                legendChip(color: palette.vermilion, label: "联动", bytes: mem.wiredBytes)
-                legendChip(color: palette.goldenLight, label: "权重", bytes: mem.ollamaBytes)
+                legendChip(color: palette.vermilion, label: "系统", bytes: mem.wiredBytes)
+                legendChip(color: palette.goldenLight, label: "模型", bytes: mem.ollamaBytes)
                 legendChip(color: palette.yangThunder, label: "应用", bytes: mem.nonOllamaAppBytes)
                 legendChip(color: palette.mysticPurple, label: "压缩", bytes: mem.compressedBytes)
                 Spacer()
@@ -72,15 +72,15 @@ struct MemorySpiritPoolView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Ollama 驻留丹炉")
+                        Text("Ollama 已加载模型")
                             .font(.system(size: 10.5, weight: .bold))
                             .foregroundStyle(palette.secondaryText)
                         Spacer()
                         Button {
                             viewModel.unloadAllOllamaModels()
                         } label: {
-                            Text(viewModel.isUnloadingOllama ? "散炁中..." : "全卸 keep_alive:0")
-                                .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                            Text(viewModel.isUnloadingOllama ? "卸载中..." : "全部卸载")
+                                .font(.system(size: 10, weight: .heavy))
                                 .foregroundStyle(palette.goldenLight)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
@@ -116,7 +116,7 @@ struct MemorySpiritPoolView: View {
                             Button {
                                 viewModel.unloadOllamaModel(model.name)
                             } label: {
-                                Text("散炁")
+                                Text("卸载")
                                     .font(.system(size: 10, weight: .heavy))
                                     .foregroundStyle(palette.primaryText)
                                     .padding(.horizontal, 6)

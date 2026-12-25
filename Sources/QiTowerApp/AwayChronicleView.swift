@@ -13,8 +13,8 @@ struct AwayChronicleView: View {
             HStack(spacing: 6) {
                 GuomanSectionHeader(
                     seal: "记",
-                    title: "离席记事",
-                    badge: viewModel.unreadAwayCount > 0 ? "\(viewModel.unreadAwayCount) 未阅" : "澄净",
+                    title: "离开期间记录",
+                    badge: viewModel.unreadAwayCount > 0 ? "\(viewModel.unreadAwayCount) 条未读" : "无新动态",
                     accentColor: palette.mysticPurple,
                     palette: palette
                 )
@@ -27,7 +27,7 @@ struct AwayChronicleView: View {
                             viewModel.clearAwayEvents()
                         }
                     } label: {
-                        Text(viewModel.unreadAwayCount > 0 ? "阅讫" : "清空")
+                        Text(viewModel.unreadAwayCount > 0 ? "全部已读" : "清空")
                             .font(.system(size: 10, weight: .heavy))
                             .foregroundStyle(palette.secondaryText)
                             .padding(.horizontal, 6)
@@ -48,7 +48,7 @@ struct AwayChronicleView: View {
             if let awaySec = viewModel.lastAwayDurationSeconds {
                 HStack(spacing: 6) {
                     VermilionSealView(character: "归", color: palette.goldenLight, size: 16, filled: false)
-                    Text("本次离席 \(ByteFormatting.durationCompact(awaySec))，期间脉络已自动记档")
+                    Text("你离开了 \(ByteFormatting.durationCompact(awaySec))，期间动态已自动记下")
                         .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(palette.goldenLight)
                     Spacer()
@@ -66,7 +66,7 @@ struct AwayChronicleView: View {
             }
 
             if viewModel.awayEvents.isEmpty {
-                Text("暂无离席异动。挂载 Hook 或使用 qitower-hook report 后将自动记录。")
+                Text("暂无新记录。开启 Claude 审批连接或使用 qitower-hook report 后将自动记录。")
                     .font(.system(size: 10.8, weight: .medium))
                     .foregroundStyle(palette.mutedText)
                     .padding(.vertical, 4)

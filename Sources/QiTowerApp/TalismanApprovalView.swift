@@ -36,13 +36,13 @@ struct TalismanApprovalView: View {
             // Header with seal + agent + Fail-Open timer
             HStack(spacing: 7) {
                 VermilionSealView(
-                    character: request.risk.isHighRisk ? "禁" : "敕",
+                    character: request.risk.isHighRisk ? "危" : "审",
                     color: borderAccent,
                     size: 21,
                     filled: true
                 )
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(request.risk.isHighRisk ? "高危敕令 · 镇印防误触" : "符印微审批 · \(request.toolName)")
+                    Text(request.risk.isHighRisk ? "高危操作 · 长按防误触" : "操作确认 · \(request.toolName)")
                         .font(.system(size: 12, weight: .black))
                         .foregroundStyle(request.risk.isHighRisk ? palette.vermilion : palette.primaryText)
                     Text("\(request.agentName) · \(shortDirectory)")
@@ -56,7 +56,7 @@ struct TalismanApprovalView: View {
                         .font(.system(size: 12, weight: .black, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(remainingSeconds < 10 ? palette.vermilion : borderAccent)
-                    Text("逾时退回终端")
+                    Text("超时回终端")
                         .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(palette.mutedText)
                 }
@@ -77,7 +77,7 @@ struct TalismanApprovalView: View {
             // High-risk matched rules chips
             if request.risk.isHighRisk {
                 HStack(spacing: 5) {
-                    Text("命中禁戒:")
+                    Text("高危拦截:")
                         .font(.system(size: 10, weight: .heavy))
                         .foregroundStyle(palette.vermilion)
                     ForEach(request.risk.matchedRules, id: \.self) { rule in
@@ -111,10 +111,10 @@ struct TalismanApprovalView: View {
                     )
             )
 
-            // Inline voice-transmission guidance field (传音纠偏)
+            // Inline guidance field
             if inputState.showGuidanceInput {
                 HStack(spacing: 6) {
-                    TextField("输入传音纠偏指令（将随驳回发回 Agent）...", text: $inputState.guidanceText)
+                    TextField("输入修改建议（将随拒绝发回给 AI）...", text: $inputState.guidanceText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(palette.primaryText)
@@ -135,7 +135,7 @@ struct TalismanApprovalView: View {
                     Button {
                         submitDenyWithGuidance()
                     } label: {
-                        Text("发送纠偏")
+                        Text("发送拒绝")
                             .font(.system(size: 11, weight: .heavy))
                             .foregroundStyle(Color(hex: 0xFBF7EC))
                             .padding(.horizontal, 9)
@@ -157,7 +157,7 @@ struct TalismanApprovalView: View {
             if request.risk.isHighRisk {
                 VStack(spacing: 7) {
                     HoldToSealButton(
-                        title: "长按镇印 0.8s · 破禁允行",
+                        title: "长按 0.8 秒确认执行",
                         holdDuration: 0.8,
                         palette: palette
                     ) {
@@ -175,7 +175,7 @@ struct TalismanApprovalView: View {
                         viewModel.resolveApproval(id: request.id, action: .allow)
                     } label: {
                         HStack(spacing: 5) {
-                            Text("允行")
+                            Text("允许")
                                 .font(.system(size: 11.5, weight: .black))
                             Text("⌘↵")
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -220,7 +220,7 @@ struct TalismanApprovalView: View {
                 }
             }
         } label: {
-            Text(inputState.showGuidanceInput ? "收起传音" : "驳并传音纠偏")
+            Text(inputState.showGuidanceInput ? "收起说明" : "拒绝并补充说明")
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(palette.vermilion)
                 .frame(maxWidth: .infinity)

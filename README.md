@@ -1,5 +1,7 @@
 # 炁塔 · QiTower
 
+> **新手推荐先看：[大白话使用说明书 (GUIDE.md)](./GUIDE.md)**（零黑话，30 秒看懂每个按钮怎么用）
+
 面向 Apple Silicon Mac mini 的原生 macOS 本地 AI 调度与防护中枢。
 **零第三方依赖**，采用 macOS 14+ / Swift 5.10 / SwiftUI + AppKit 构建，以「净负资源占用、全自动零手填、永不卡死宿主 Agent」为核心准则。
 

@@ -41,33 +41,33 @@ public enum CultivationMode: String, Codable, CaseIterable, Identifiable, Sendab
 
     public var title: String {
         switch self {
-        case .multiAgent: return "多 Agent 协同"
-        case .localAlchemy: return "本地炼丹"
-        case .nightWatch: return "夜间守夜"
+        case .multiAgent: return "多 AI 协作"
+        case .localAlchemy: return "本地大模型"
+        case .nightWatch: return "挂机值守"
         }
     }
 
     public var shortTitle: String {
         switch self {
-        case .multiAgent: return "多阵"
-        case .localAlchemy: return "炼丹"
-        case .nightWatch: return "守夜"
+        case .multiAgent: return "协作"
+        case .localAlchemy: return "模型"
+        case .nightWatch: return "值守"
         }
     }
 
     public var sealCharacter: String {
         switch self {
-        case .multiAgent: return "雷"
-        case .localAlchemy: return "金"
-        case .nightWatch: return "玄"
+        case .multiAgent: return "协"
+        case .localAlchemy: return "模"
+        case .nightWatch: return "守"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .multiAgent: return "阳五雷并发调度 · MCP 冗余体检 · 随时定身"
-        case .localAlchemy: return "金光灵池保底 · 权重速卸 · 统一内存护航"
-        case .nightWatch: return "玄紫静默巡夜 · 离席全录 · 高危严封"
+        case .multiAgent: return "多助手并行 · 查重省内存 · 随时暂停"
+        case .localAlchemy: return "优先保内存 · 一键卸模型 · 流畅不卡顿"
+        case .nightWatch: return "离席自动记 · 高危严把关 · 静音省心"
         }
     }
 
@@ -99,15 +99,15 @@ public enum MemoryPressureLevel: String, Codable, Sendable {
 
     public var label: String {
         switch self {
-        case .normal: return "灵池澄明"
-        case .warning: return "炁流偏紧"
-        case .critical: return "灵压告急"
+        case .normal: return "内存充裕"
+        case .warning: return "内存偏紧"
+        case .critical: return "内存吃紧"
         }
     }
 
     public var seal: String {
         switch self {
-        case .normal: return "澄"
+        case .normal: return "充"
         case .warning: return "紧"
         case .critical: return "危"
         }
@@ -361,10 +361,10 @@ public enum AgentRunState: String, Codable, Sendable {
 
     public var label: String {
         switch self {
-        case .active: return "行炁"
-        case .waitingApproval: return "候敕"
-        case .frozen: return "定身"
-        case .idle: return "入静"
+        case .active: return "运行中"
+        case .waitingApproval: return "等确认"
+        case .frozen: return "已暂停"
+        case .idle: return "空闲"
         }
     }
 }
@@ -612,11 +612,11 @@ public struct RiskAssessment: Codable, Equatable, Sendable {
         self.label = label
     }
 
-    public static let standard = RiskAssessment(isHighRisk: false, matchedRules: [], label: "常规符印")
+    public static let standard = RiskAssessment(isHighRisk: false, matchedRules: [], label: "常规确认")
 }
 
 /// Evaluates whether a tool invocation carries destructive / privileged / secret-exposure risk
-/// requiring a mandatory 0.8s continuous press-and-hold seal (长按镇印).
+/// requiring a mandatory 0.8s continuous press-and-hold seal (长按确认).
 public enum RiskEvaluator {
     private struct Rule {
         let name: String
@@ -649,7 +649,7 @@ public enum RiskEvaluator {
         return RiskAssessment(
             isHighRisk: true,
             matchedRules: matched,
-            label: "高危敕令 · 须长按镇印 0.8s"
+            label: "高危操作 · 须长按 0.8s 确认"
         )
     }
 }

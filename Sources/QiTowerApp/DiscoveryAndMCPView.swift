@@ -17,8 +17,8 @@ struct DiscoveryAndMCPView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             GuomanSectionHeader(
-                seal: "察",
-                title: "自动巡检 · 本地炁口",
+                seal: "查",
+                title: "本机 AI 服务 · 自动扫描",
                 badge: "\(disc.onlineServiceCount)/\(max(disc.services.count, 6)) 在线",
                 accentColor: palette.goldenLight,
                 palette: palette
@@ -43,8 +43,8 @@ struct DiscoveryAndMCPView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        VermilionSealView(character: "冗", color: palette.vermilion, size: 16, filled: true)
-                        Text("跨客户端重复 MCP 体检")
+                        VermilionSealView(character: "重", color: palette.vermilion, size: 16, filled: true)
+                        Text("重复插件查重 · 省内存提醒")
                             .font(.system(size: 11, weight: .heavy))
                             .foregroundStyle(palette.vermilion)
                         Spacer()
@@ -84,11 +84,11 @@ struct DiscoveryAndMCPView: View {
                 }
             } else {
                 HStack(spacing: 6) {
-                    Text("MCP 内存体检：未发现跨客户端重复常驻冗余")
+                    Text("插件查重：未发现重复占内存的 MCP 插件")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(palette.secondaryText)
                     Spacer()
-                    Text("工具 \(disc.tools.count)")
+                    Text("已装工具 \(disc.tools.count)")
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.mutedText)
@@ -103,20 +103,20 @@ struct DiscoveryAndMCPView: View {
         let coolingCount = cast.coolingMembers.count
         let headerAccent = coolingCount > 0 ? palette.vermilion : palette.yangThunder
         let badgeText: String = {
-            var parts = ["\(cast.members.count) 灵将"]
+            var parts = ["\(cast.members.count) 个成员"]
             if cast.maxRoundNumber > 0 {
-                parts.append("最高 \(cast.maxRoundNumber) 轮")
+                parts.append("已聊 \(cast.maxRoundNumber) 轮")
             }
             if coolingCount > 0 {
-                parts.append("\(coolingCount) 冷却")
+                parts.append("\(coolingCount) 个冷却")
             }
             return parts.joined(separator: " · ")
         }()
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                VermilionSealView(character: "众", color: headerAccent, size: 16, filled: true)
-                Text("众灵阵 · agent-cast 协同")
+                VermilionSealView(character: "协", color: headerAccent, size: 16, filled: true)
+                Text("多 AI 分工 · agent-cast")
                     .font(.system(size: 11, weight: .heavy))
                     .foregroundStyle(palette.primaryText)
                 Spacer()
@@ -188,7 +188,7 @@ struct DiscoveryAndMCPView: View {
                                 .lineLimit(1)
                                 .frame(maxWidth: 120, alignment: .trailing)
                         } else {
-                            Text(member.writesOK == true ? "读写" : "就绪")
+                            Text(member.writesOK == true ? "可改代码" : "就绪")
                                 .font(.system(size: 9.2, weight: .bold))
                                 .foregroundStyle(palette.yangThunder)
                         }
@@ -231,7 +231,7 @@ struct DiscoveryAndMCPView: View {
                     .monospacedDigit()
                     .foregroundStyle(svc.isRunning ? palette.goldenLight : palette.mutedText)
                 Spacer()
-                Text(svc.isRunning ? "通" : "寂")
+                Text(svc.isRunning ? "运行" : "未开")
                     .font(.system(size: 9, weight: .black))
                     .foregroundStyle(svc.isRunning ? palette.yangThunder : palette.mutedText)
             }

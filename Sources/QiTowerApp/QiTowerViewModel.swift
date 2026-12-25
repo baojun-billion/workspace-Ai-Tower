@@ -70,7 +70,7 @@ final class QiTowerViewModel: ObservableObject {
 
     var menuBarLabelText: String {
         if !pendingApprovals.isEmpty {
-            return "敕 \(pendingApprovals.count)"
+            return "待批 \(pendingApprovals.count)"
         }
         let pct = Int((memory.usedRatio * 100.0).rounded())
         return "\(pct)%"
@@ -438,7 +438,7 @@ final class QiTowerViewModel: ObservableObject {
     func selectCultivationMode(_ mode: CultivationMode) {
         cultivationMode = mode
         stateStore.update { $0.cultivationMode = mode }
-        showTemporaryBanner("已切换心法：\(mode.title)")
+        showTemporaryBanner("已切换模式：\(mode.title)")
         syncCapsuleVisibility()
     }
 
@@ -450,7 +450,7 @@ final class QiTowerViewModel: ObservableObject {
         Task {
             let ok = await ollamaClient.unloadModel(name: name)
             self.isUnloadingOllama = false
-            self.showTemporaryBanner(ok ? "已散炁卸载 \(name)" : "卸载 \(name) 未响应")
+            self.showTemporaryBanner(ok ? "已卸载模型 \(name)，内存已释放" : "卸载 \(name) 未响应")
             await self.refreshAll(includeDiscovery: true)
         }
     }
@@ -461,7 +461,7 @@ final class QiTowerViewModel: ObservableObject {
         Task {
             let count = await ollamaClient.unloadAllModels()
             self.isUnloadingOllama = false
-            self.showTemporaryBanner(count > 0 ? "已卸载 \(count) 个模型权重，灵池释放" : "当前无驻留权重")
+            self.showTemporaryBanner(count > 0 ? "已卸载 \(count) 个本地模型，内存已释放" : "当前没有驻留的本地模型")
             await self.refreshAll(includeDiscovery: true)
         }
     }
@@ -475,9 +475,9 @@ final class QiTowerViewModel: ObservableObject {
                 stateStore.update { state in
                     state.frozenProcesses.removeAll { $0.pid == agent.pid }
                 }
-                showTemporaryBanner("已解封 \(agent.displayTitle) (PID \(agent.pid))")
+                showTemporaryBanner("已恢复运行：\(agent.displayTitle) (PID \(agent.pid))")
             } else {
-                showTemporaryBanner("解封失败：进程状态已变更")
+                showTemporaryBanner("恢复失败：进程状态已变更")
             }
         } else {
             let ok = sessionWatcher.freezeProcess(pid: agent.pid, expectedStartTimeSec: agent.startTimeSec)
@@ -491,15 +491,15 @@ final class QiTowerViewModel: ObservableObject {
                     state.frozenProcesses.removeAll { $0.pid == agent.pid }
                     state.frozenProcesses.append(rec)
                 }
-                showTemporaryBanner("已施定身术：\(agent.displayTitle) (PID \(agent.pid))")
+                showTemporaryBanner("已暂停：\(agent.displayTitle) (PID \(agent.pid))")
             } else {
-                showTemporaryBanner("定身失败：仅允许定身当前用户进程")
+                showTemporaryBanner("暂停失败：仅允许暂停当前用户进程")
             }
         }
         Task { await refreshAll(includeDiscovery: false) }
     }
 
-    // MARK: - Talisman Micro-Approval (符印就地微审批)
+    // MARK: - Talisman Micro-Approval (就地微审批)
 
     private func enqueueApproval(
         _ request: ApprovalRequest,
@@ -528,11 +528,11 @@ final class QiTowerViewModel: ObservableObject {
         if let req = removed {
             let verb: String
             switch action {
-            case .allow: verb = "允行"
-            case .deny: verb = (guidance?.isEmpty == false) ? "驳回并传音纠偏" : "驳回"
-            case .passthrough: verb = "退回终端"
+            case .allow: verb = "已允许"
+            case .deny: verb = (guidance?.isEmpty == false) ? "已拒绝并附说明" : "已拒绝"
+            case .passthrough: verb = "已退回终端"
             }
-            showTemporaryBanner("符印已落 [\(verb)]：\(req.toolName)")
+            showTemporaryBanner("\(verb)：\(req.toolName)")
         }
 
         syncCapsuleVisibility()
@@ -547,7 +547,7 @@ final class QiTowerViewModel: ObservableObject {
         recordAwayEvent(
             category: .approvalTimeout,
             agentName: req.agentName,
-            title: "审批逾时 45s · 已自动退回终端",
+            title: "等待确认超时 45s · 已自动退回终端",
             detail: "\(req.toolName): \(String(req.commandPreview.prefix(72)))"
         )
         syncCapsuleVisibility()
@@ -558,7 +558,7 @@ final class QiTowerViewModel: ObservableObject {
     func triggerDemoApproval(highRisk: Bool) {
         let demo = ApprovalRequest(
             sessionId: "demo-session",
-            agentName: "Claude Code (试演)",
+            agentName: "Claude Code (演练)",
             toolName: "Bash",
             commandPreview: highRisk
                 ? "rm -rf ./dist && git push origin main --force"
@@ -569,7 +569,7 @@ final class QiTowerViewModel: ObservableObject {
         enqueueApproval(demo) { _ in }
     }
 
-    // MARK: - Incoming Claude Events & Away Log (离席记事)
+    // MARK: - Incoming Claude Events & Away Log (离开期间记录)
 
     private func handleClaudeEvent(_ payload: IPCClaudeEventPayload) {
         let idle = HIDIdleDetector.idleSeconds() ?? 0
@@ -656,9 +656,9 @@ final class QiTowerViewModel: ObservableObject {
         do {
             try hookInstaller.install()
             hookStatus = hookInstaller.status()
-            showTemporaryBanner("已挂载 Claude Code 符箓 Hook (.bak 备份已留存)")
+            showTemporaryBanner("已开启 Claude Code 审批连接 (.bak 备份已留存)")
         } catch {
-            showTemporaryBanner("挂载失败: \(error.localizedDescription)")
+            showTemporaryBanner("连接失败: \(error.localizedDescription)")
         }
     }
 

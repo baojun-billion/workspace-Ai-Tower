@@ -11,21 +11,21 @@ struct SoftFreezeCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             GuomanSectionHeader(
-                seal: "定",
-                title: "定身软冻结 · 活阵进程",
-                badge: "\(viewModel.agents.count) 活 · \(viewModel.frozenAgentCount) 定",
+                seal: "停",
+                title: "运行中的 AI · 随时暂停",
+                badge: "\(viewModel.agents.count) 运行 · \(viewModel.frozenAgentCount) 暂停",
                 accentColor: palette.yangThunder,
                 palette: palette
             )
 
             if viewModel.agents.isEmpty {
                 HStack(spacing: 8) {
-                    Text("未扫到运行中的 AI Agent 或本地推理进程")
+                    Text("当前没有正在运行的 AI 助手或本地模型")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(palette.mutedText)
                     Spacer()
-                    Text("libproc 零 fork")
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    Text("自动扫描中")
+                        .font(.system(size: 9.5, weight: .bold))
                         .foregroundStyle(palette.mutedText)
                 }
                 .padding(.vertical, 6)
@@ -124,7 +124,7 @@ struct SoftFreezeCardView: View {
             Button {
                 viewModel.toggleFreeze(agent: agent)
             } label: {
-                Text(agent.isFrozen ? "解封" : "定身")
+                Text(agent.isFrozen ? "继续" : "暂停")
                     .font(.system(size: 10.5, weight: .black))
                     .foregroundStyle(agent.isFrozen ? Color(hex: 0xFBF7EC) : palette.primaryText)
                     .padding(.horizontal, 8)
@@ -139,7 +139,7 @@ struct SoftFreezeCardView: View {
                     )
             }
             .buttonStyle(.plain)
-            .help(agent.isFrozen ? "发送 SIGCONT 恢复进程执行" : "发送 SIGSTOP 软冻结进程释放算力")
+            .help(agent.isFrozen ? "恢复该 AI 继续运行" : "像游戏暂停一样冻结该 AI（不丢失进度）")
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 5)

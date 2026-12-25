@@ -265,8 +265,8 @@ struct MainTowerView: View {
     private var utilityDrawer: some View {
         VStack(alignment: .leading, spacing: 9) {
             GuomanSectionHeader(
-                seal: "阵",
-                title: "符箓挂载与演武",
+                seal: "设",
+                title: "连接开关与新手演练",
                 badge: viewModel.hookStatus.label,
                 accentColor: palette.vermilion,
                 palette: palette
@@ -277,21 +277,21 @@ struct MainTowerView: View {
                 Button {
                     viewModel.installClaudeHooks()
                 } label: {
-                    actionChipLabel("挂载 Claude Hook", highlight: !viewModel.hookStatus.isHealthy, accent: palette.goldenLight)
+                    actionChipLabel("开启 Claude 审批", highlight: !viewModel.hookStatus.isHealthy, accent: palette.goldenLight)
                 }
                 .buttonStyle(.plain)
 
                 Button {
                     viewModel.uninstallClaudeHooks(restoreBackup: false)
                 } label: {
-                    actionChipLabel("卸载 Hook", highlight: false, accent: palette.inkBorder)
+                    actionChipLabel("关闭审批", highlight: false, accent: palette.inkBorder)
                 }
                 .buttonStyle(.plain)
 
                 Button {
                     viewModel.uninstallClaudeHooks(restoreBackup: true)
                 } label: {
-                    actionChipLabel("还原 .bak", highlight: false, accent: palette.vermilion)
+                    actionChipLabel("还原备份", highlight: false, accent: palette.vermilion)
                 }
                 .buttonStyle(.plain)
             }
@@ -302,7 +302,7 @@ struct MainTowerView: View {
                     viewModel.toggleCapsuleEnabled()
                 } label: {
                     actionChipLabel(
-                        viewModel.isCapsuleEnabled ? "灵炁胶囊：开" : "灵炁胶囊：关",
+                        viewModel.isCapsuleEnabled ? "桌面悬浮条：开" : "桌面悬浮条：关",
                         highlight: viewModel.isCapsuleEnabled,
                         accent: palette.yangThunder
                     )
@@ -326,14 +326,14 @@ struct MainTowerView: View {
                 Button {
                     viewModel.triggerDemoApproval(highRisk: false)
                 } label: {
-                    actionChipLabel("试演常规符印 (⌘↵)", highlight: false, accent: palette.goldenLight)
+                    actionChipLabel("演练普通确认 (⌘↵)", highlight: false, accent: palette.goldenLight)
                 }
                 .buttonStyle(.plain)
 
                 Button {
                     viewModel.triggerDemoApproval(highRisk: true)
                 } label: {
-                    actionChipLabel("试演高危镇印 (0.8s)", highlight: false, accent: palette.vermilion)
+                    actionChipLabel("演练高危长按 (0.8s)", highlight: false, accent: palette.vermilion)
                 }
                 .buttonStyle(.plain)
             }
@@ -363,14 +363,14 @@ struct MainTowerView: View {
 
     private var footerBar: some View {
         HStack(spacing: 8) {
-            Text(viewModel.hotKeyRegistered ? "⌥Space 唤窗" : "热键未占")
+            Text(viewModel.hotKeyRegistered ? "⌥Space 呼出" : "热键已被占用")
                 .font(.system(size: 9.8, weight: .bold, design: .monospaced))
                 .foregroundStyle(palette.secondaryText)
 
             Text("·")
                 .foregroundStyle(palette.mutedText)
 
-            Text("收起 0 定时器休眠")
+            Text("收起即省电休眠")
                 .font(.system(size: 9.8, weight: .bold))
                 .foregroundStyle(palette.yangThunder)
 
@@ -379,7 +379,7 @@ struct MainTowerView: View {
             Button {
                 Task { await viewModel.refreshAll(includeDiscovery: true) }
             } label: {
-                Text("巡检")
+                Text("刷新")
                     .font(.system(size: 10, weight: .heavy))
                     .foregroundStyle(palette.primaryText)
             }
@@ -390,7 +390,7 @@ struct MainTowerView: View {
                     drawerState.showUtilityDrawer.toggle()
                 }
             } label: {
-                Text(drawerState.showUtilityDrawer ? "收阵" : "阵法设置")
+                Text(drawerState.showUtilityDrawer ? "收起设置" : "设置与演练")
                     .font(.system(size: 10, weight: .heavy))
                     .foregroundStyle(palette.goldenLight)
             }

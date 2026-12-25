@@ -15,7 +15,7 @@ struct SpiritCapsuleView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     TalismanApprovalView(request: topApproval, viewModel: viewModel)
                     if viewModel.pendingApprovals.count > 1 {
-                        Text("队列中尚有 \(viewModel.pendingApprovals.count - 1) 道待批符印")
+                        Text("还有 \(viewModel.pendingApprovals.count - 1) 条等待确认")
                             .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(palette.goldenLight)
                             .padding(.horizontal, 8)
@@ -53,7 +53,7 @@ struct SpiritCapsuleView: View {
 
             // Memory ratio
             HStack(spacing: 3) {
-                Text("池")
+                Text("内存")
                     .font(.system(size: 9.5, weight: .heavy))
                     .foregroundStyle(palette.mutedText)
                 Text("\(memPct)%")
@@ -64,7 +64,7 @@ struct SpiritCapsuleView: View {
 
             // Active agents
             HStack(spacing: 3) {
-                Text("阵")
+                Text("运行")
                     .font(.system(size: 9.5, weight: .heavy))
                     .foregroundStyle(palette.mutedText)
                 Text("\(viewModel.agents.count)")
